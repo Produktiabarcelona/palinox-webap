@@ -1,0 +1,30 @@
+# Fotos originales de las máquinas (PNG/JPG de render, ~200 MB por máquina con capas).
+# La web solo usa las copias WebP de assets/maquinas/<maquina>/(<capa>/)web/, que sí se versionan.
+# Guarda los originales fuera de git (disco, NAS, nube) y regenera con:
+#   python herramientas/optimizar_fotos.py
+assets/maquinas/**/*.png
+assets/maquinas/**/*.jpg
+assets/maquinas/**/*.jpeg
+
+# Textos de origen (Word) de las fichas: se convierten con herramientas/textos_maquinas.py
+textos/
+
+# Archivos de trabajo de diseño (fuentes editables, no los usa la web)
+*.psd
+
+# Sistema operativo / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Configuración local de Claude Code
+.claude/settings.local.json
+
+# Ejecutables: no son parte de la web
+*.exe

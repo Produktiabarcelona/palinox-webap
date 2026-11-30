@@ -1,0 +1,16 @@
+{
+  "name": "Showroom de maquinaria · PALINOX",
+  "short_name": "PALINOX",
+  "description": "Visor 360° de la maquinaria de PALINOX, con capas y distribución de planta.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c1013",
+  "theme_color": "#0e121b",
+  "icons": [
+    { "src": "icons/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

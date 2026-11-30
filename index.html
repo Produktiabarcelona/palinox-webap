@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- La web está en castellano: que el navegador no la traduzca sola. -->
+  <meta name="google" content="notranslate">
+  <title>Showroom de maquinaria · PALINOX</title>
+  <meta name="description" content="Visor 360° de la maquinaria de PALINOX, con capas y distribución de planta.">
+  <meta name="theme-color" content="#0e121b">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PALINOX">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icono-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icono-180.png">
+  <link rel="preload" href="assets/fonts/Montserrat/Montserrat-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="css/estilos.css">
+  <script>
+    // Modo kiosco: la pantalla de inicio se ve desde el primer momento (sin que
+    // asome la web de debajo mientras carga).
+    if (new URLSearchParams(location.search).has("kiosco")) {
+      document.documentElement.classList.add("kiosco", "en-inicio");
+    }
+  </script>
+</head>
+<body>
+  <!-- Pantalla de inicio / salvapantallas (solo en modo kiosco, ver js/app.js).
+       La máquina se monta con sus capas: el cerramiento se vuelve transparente
+       poco a poco y deja ver el interior. -->
+  <div class="inicio" id="inicio">
+    <div class="inicio__brillo" aria-hidden="true"></div>
+    <div class="inicio__maquina" id="inicio-maquina" aria-hidden="true"></div>
+    <img class="inicio__logo" src="assets/logo/logo-blanco.webp" alt="PALINOX" draggable="false">
+    <button class="btn-circulo btn-pantalla inicio__pantalla" id="btn-pantalla-inicio" type="button" aria-label="Pantalla completa" title="Pantalla completa" hidden>
+      <svg class="btn-pantalla__entrar" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      <svg class="btn-pantalla__salir" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>
+    <p class="inicio__lema">Showroom virtual<br><span>Maquinaria para la industria alimentaria</span></p>
+    <button class="inicio__entrar" id="btn-entrar" type="button">Entrar al showroom</button>
+  </div>
+
+  <!-- Transición al entrar al showroom (modo kiosco, ver js/app.js): una onda
+       azul cubre la pantalla, sale el logo y el azul se abre como dos puertas. -->
+  <div class="cortina" id="cortina" aria-hidden="true">
+    <div class="cortina__circulo" id="cortina-circulo"></div>
+    <div class="cortina__puerta cortina__puerta--izq"></div>
+    <div class="cortina__puerta cortina__puerta--der"></div>
+    <img class="cortina__logo" src="assets/logo/logo-blanco.webp" alt="" draggable="false">
+  </div>
+
+  <div class="app">
+
+    <!-- Logo -->
+    <div class="marca">
+      <img class="marca__logo" src="assets/logo/logo-blanco.webp" alt="PALINOX">
+    </div>
+
+    <!-- Lista de máquinas -->
+    <aside class="lateral">
+      <h2 class="lateral__titulo">Maquinaria</h2>
+      <ol class="lista-maquinas" id="lista-maquinas"></ol>
+
+      <div class="lateral__pie">
+        <!-- Guardar todo para usar sin internet (solo con https o localhost) -->
+        <div class="sin-conexion" id="sin-conexion" hidden>
+          <button type="button" class="sin-conexion__btn" id="btn-sin-conexion">
+            <svg class="sin-conexion__icono sin-conexion__icono--bajar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            <svg class="sin-conexion__icono sin-conexion__icono--ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            <span id="texto-sin-conexion">Descargar para usar sin conexión</span>
+          </button>
+          <div class="sin-conexion__barra" hidden><div class="sin-conexion__relleno" id="relleno-sin-conexion"></div></div>
+        </div>
+        <p class="version" id="version-app"></p>
+      </div>
+    </aside>
+
+    <!-- Visor 360 -->
+    <main class="visor">
+      <header class="visor__cabecera">
+        <button class="btn-circulo" id="btn-maquina-anterior" type="button" aria-label="Máquina anterior" title="Máquina anterior">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+
+        <!-- Título con el menú "Otras máquinas" -->
+        <div class="selector" id="selector">
+          <button class="selector__boton" id="btn-selector" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu-maquinas">
+            <h1 class="visor__titulo" id="titulo-maquina"></h1>
+            <svg class="selector__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div class="selector__menu" id="menu-maquinas" hidden>
+            <p class="selector__titulo">Otras máquinas</p>
+            <ul class="selector__lista" id="lista-modelos"></ul>
+          </div>
+        </div>
+
+        <button class="btn-circulo" id="btn-maquina-siguiente" type="button" aria-label="Máquina siguiente" title="Máquina siguiente">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+
+        <div class="visor__acciones">
+          <button class="btn-pildora btn-info" id="btn-info" type="button" aria-haspopup="dialog" aria-controls="ficha" hidden>
+            <svg class="btn-pildora__icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></svg>
+            <span class="btn-pildora__texto">Detalles de máquina</span>
+          </button>
+          <button class="btn-pildora btn-autorotar" id="btn-autorotar" type="button" aria-pressed="false" aria-label="Auto-rotar" disabled>
+            <svg class="btn-pildora__icono btn-autorotar__icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>
+            <span class="btn-pildora__texto">Auto-rotar</span>
+          </button>
+          <span class="cuenta-atras" id="cuenta-atras" title="Tiempo hasta volver a la pantalla de inicio" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle class="cuenta-atras__pista" cx="12" cy="12" r="9"/>
+              <circle class="cuenta-atras__resto" cx="12" cy="12" r="9" pathLength="100"/>
+            </svg>
+            <span class="cuenta-atras__segundos" id="cuenta-segundos"></span>
+          </span>
+          <button class="btn-circulo btn-cuadro btn-pantalla" id="btn-pantalla" type="button" aria-label="Pantalla completa" title="Pantalla completa" hidden>
+            <svg class="btn-pantalla__entrar" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+            <svg class="btn-pantalla__salir" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="escenario" id="escenario">
+        <div class="escenario__ola" id="ola" aria-hidden="true"></div>
+        <canvas class="escenario__lienzo" id="lienzo"></canvas>
+        <canvas class="escenario__salida" id="lienzo-salida" aria-hidden="true"></canvas>
+
+        <!-- Panel de capas: solo en máquinas con varias capas (js/maquinas.js) -->
+        <section class="capas" id="panel-capas" aria-labelledby="capas-titulo" hidden>
+          <button class="capas__cabecera" id="btn-plegar-capas" type="button" aria-expanded="true" aria-controls="capas-cuerpo">
+            <h2 class="capas__titulo" id="capas-titulo">Capas</h2>
+            <svg class="capas__plegar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+          </button>
+          <div class="capas__cuerpo" id="capas-cuerpo">
+            <label class="capas__activar">
+              <span>Activar capas</span>
+              <input class="interruptor" type="checkbox" role="switch" id="activar-capas">
+            </label>
+            <ul class="capas__lista" id="lista-capas"></ul>
+          </div>
+        </section>
+
+        <div class="escenario__vacio" id="estado-vacio">
+          <p class="escenario__vacio-titulo">Elige una máquina</p>
+          <p>Tócala en la lista o en la distribución de planta para verla en 360°.</p>
+        </div>
+        <div class="escenario__carga" id="estado-carga" hidden>
+          <div class="barra-carga"><div class="barra-carga__relleno" id="barra-carga"></div></div>
+          <span id="texto-carga">Cargando…</span>
+        </div>
+      </div>
+
+      <div class="controles" id="controles">
+        <div class="controles__grupo">
+          <button class="btn-circulo btn-circulo--grande" id="btn-anterior" type="button" aria-label="Girar a la izquierda" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <div class="controles__deslizador">
+            <input type="range" id="deslizador" min="0" max="0" value="0" step="1" aria-label="Ángulo de giro" disabled>
+            <span class="controles__grados" id="grados">0°</span>
+          </div>
+          <button class="btn-circulo btn-circulo--grande" id="btn-siguiente" type="button" aria-label="Girar a la derecha" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Distribución de planta (js/planta.js) -->
+    <section class="planta" aria-labelledby="planta-titulo">
+      <h2 class="planta__titulo" id="planta-titulo">Distribución de planta</h2>
+      <div class="planta__etapas" id="planta-etapas"></div>
+    </section>
+
+  </div>
+
+  <!-- Ficha de la máquina: se abre con "Detalles de máquina" (ver js/app.js).
+       Los textos salen de js/info-maquinas.js. -->
+  <div class="ficha" id="ficha" hidden>
+    <div class="ficha__fondo" id="ficha-fondo"></div>
+    <section class="ficha__panel" role="dialog" aria-modal="true" aria-labelledby="ficha-titulo">
+      <div class="ficha__imagen">
+        <canvas id="ficha-foto" aria-hidden="true"></canvas>
+      </div>
+      <div class="ficha__texto" id="ficha-texto">
+        <h2 class="ficha__titulo" id="ficha-titulo"></h2>
+        <div class="ficha__contenido" id="ficha-contenido"></div>
+      </div>
+      <button class="btn-circulo ficha__cerrar" id="ficha-cerrar" type="button" aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </section>
+  </div>
+
+  <script src="js/version.js"></script>
+  <script src="js/fotos-web.js"></script>
+  <script src="js/maquinas.js"></script>
+  <script src="js/info-maquinas.js"></script>
+  <script src="js/visor360.js"></script>
+  <script src="js/planta.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/sin-conexion.js"></script>
+  <script>
+    // Versión cargada: sirve para comprobar si un aparato tiene la última.
+    document.getElementById("version-app").textContent = window.VERSION_APP;
+
+    // ?reset: borra la copia guardada de la app (no las fotos) y vuelve a
+    // cargarlo todo desde internet. Útil si un aparato se queda con una versión vieja.
+    if (new URLSearchParams(location.search).has("reset")) {
+      const limpiar = async () => {
+        if ("serviceWorker" in navigator) {
+          for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        }
+        if ("caches" in window) {
+          for (const k of await caches.keys()) if (k.startsWith("palinox-app-")) await caches.delete(k);
+        }
+      };
+      const params = new URLSearchParams(location.search);
+      params.delete("reset");
+      const destino = location.pathname + (params.toString() ? "?" + params.toString().replace(/=(&|$)/g, "$1") : "") + location.hash;
+      limpiar().finally(() => location.replace(destino));
+    } else if ("serviceWorker" in navigator && window.isSecureContext) {
+      // Instalable y sin conexión (solo funciona con https o en localhost).
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,455 @@
+// Visor 360: muestra una secuencia de fotos que dan la vuelta a una máquina.
+// Se gira arrastrando, con el deslizador, con los botones o con Auto-rotar.
+//
+// Capas: una máquina puede tener varias secuencias renderizadas con la misma
+// cámara (p. ej. el cerramiento exterior y el interior). Se dibujan una sobre
+// otra, cada una con su opacidad, y al encender o apagar una se funde. La capa
+// "principal" se carga primero; el resto solo cuando se piden (ahorra memoria).
+//
+// El encuadre sale de la "caja" de la máquina que calcula optimizar_fotos.py
+// (la unión de todas las fotos), así la máquina ocupa el escenario y no salta
+// al girar. Si no hay caja, se mide la primera foto.
+
+(function () {
+  const UMBRAL_ALFA = 200;        // píxeles más opacos que esto cuentan como "máquina" (no sombra)
+  const ANCHO_ANALISIS = 240;     // tamaño reducido para medir el encuadre rápido
+  const MS_POR_FOTO_AUTO = 180;   // velocidad de Auto-rotar: 36 fotos × 180 ms ≈ 6,5 s por vuelta
+  const MS_FUNDIDO_CAPA = 380;    // lo que tarda una capa en aparecer o desaparecer
+  const CARGAS_SIMULTANEAS = 6;
+  const CACHE_FOTOS = "palinox-fotos";   // el mismo nombre que en sw.js
+
+  const ancho = (fuente) => fuente.naturalWidth || fuente.width;
+  const alto = (fuente) => fuente.naturalHeight || fuente.height;
+  const cerrar = (fuente) => { if (fuente && fuente.close) fuente.close(); };
+
+  class Visor360 {
+    constructor(lienzo, { onCambio, onProgreso, onProgresoCapa, onInteraccion } = {}) {
+      this.lienzo = lienzo;
+      this.ctx = lienzo.getContext("2d");
+      this.onCambio = onCambio || (() => {});
+      this.onProgreso = onProgreso || (() => {});
+      this.onProgresoCapa = onProgresoCapa || (() => {});
+      this.onInteraccion = onInteraccion || (() => {});
+
+      this.maquina = null;
+      this.capas = [];          // { def, fotos: [{ fuente, w, h } | null], total, cargadas, carga, alfa, objetivo }
+      this.principal = null;
+      this.indice = 0;
+      this.total = 0;
+      this.encuadre = null;     // rectángulo de la máquina en píxeles de la foto
+      this.carga = 0;           // identificador de la máquina en curso, para cancelar
+      this.auto = false;
+      this.ultimoAuto = 0;
+      this.ultimoPaso = 0;
+      this.pendiente = false;
+      this.insetIzq = 0;        // px (CSS) que tapa el panel de capas a la izquierda: se encuadra a su derecha
+
+      this.analisis = document.createElement("canvas");
+      this.analisisCtx = this.analisis.getContext("2d", { willReadFrequently: true });
+
+      new ResizeObserver(() => this.ajustarTamano()).observe(lienzo);
+      this.ajustarTamano();
+      this.escucharPunteros();
+    }
+
+    // ---------- carga ----------
+
+    // Prepara la máquina y carga su capa principal. Devuelve una promesa que
+    // dice si hay alguna foto que enseñar.
+    cargar(maquina) {
+      const carga = ++this.carga;
+      this.liberar();
+      this.maquina = maquina;
+      this.capas = maquina.capas.filter((c) => c.fotos).map((def) => ({
+        def,
+        fotos: new Array(def.fotos).fill(null),
+        total: def.fotos,
+        cargadas: 0,
+        carga: null,
+        alfa: def === maquina.principal ? 1 : 0,
+        objetivo: def === maquina.principal ? 1 : 0
+      }));
+      this.principal = this.capas.find((c) => c.def === maquina.principal) || null;
+      this.total = this.principal ? this.principal.total : 0;
+      this.indice = 0;
+      this.encuadre = null;
+      this.limpiar();
+      if (!this.principal) return Promise.resolve(false);
+      return this.cargarCapa(this.principal, carga).then(() => carga === this.carga && this.principal.fotos.some(Boolean));
+    }
+
+    // Carga todas las fotos de una capa (una sola vez). Varias a la vez: cada
+    // "trabajador" coge la siguiente que falte.
+    cargarCapa(capa, carga = this.carga) {
+      if (capa.carga) return capa.carga;
+      const tamano = tamanoFotos();
+      const maquina = this.maquina;
+      const esPrincipal = capa === this.principal;
+      let siguiente = 0;
+      if (esPrincipal) this.onProgreso(0, capa.total);
+      else this.onProgresoCapa(capa.def, 0, capa.total);
+
+      const trabajador = async () => {
+        while (siguiente < capa.total && carga === this.carga) {
+          const i = siguiente++;
+          const url = rutaFoto(maquina, capa.def, i + 1, tamano);
+          let foto = null;
+          try {
+            const fuente = await this.abrirFoto(url);
+            if (carga !== this.carga) return cerrar(fuente);
+            if (!this.encuadre) this.medirEncuadre(fuente);
+            foto = await this.reducir(fuente);
+          } catch (e) {
+            console.warn("No se pudo cargar", url);
+          }
+          if (carga !== this.carga) return foto && cerrar(foto.fuente);
+          capa.fotos[i] = foto;
+          capa.cargadas++;
+          if (esPrincipal) this.onProgreso(capa.cargadas, capa.total);
+          else this.onProgresoCapa(capa.def, capa.cargadas, capa.total);
+          this.pedirDibujo();
+        }
+      };
+      capa.carga = Promise.all(Array.from({ length: Math.min(CARGAS_SIMULTANEAS, capa.total) }, trabajador));
+      return capa.carga;
+    }
+
+    // Abre una foto ya descomprimida. Si está guardada para usar sin conexión
+    // se lee directamente del almacén del navegador y se descomprime en segundo
+    // plano (en pantallas Android lentas, pasar por <img> y el service worker
+    // hacía que cada máquina tardara varios segundos aunque ya estuviera).
+    async abrirFoto(url) {
+      if (window.createImageBitmap && window.caches) {
+        try {
+          const guardada = await caches.match(new URL(url, location.href).href, { cacheName: CACHE_FOTOS });
+          if (guardada) return await createImageBitmap(await guardada.blob());
+        } catch (e) { /* se intenta de la forma normal */ }
+      }
+      const img = new Image();
+      img.decoding = "async";
+      img.src = url;
+      await img.decode();
+      return img;
+    }
+
+    vaciar() {
+      this.carga++;
+      this.liberar();
+      this.maquina = null;
+      this.capas = [];
+      this.principal = null;
+      this.total = 0;
+      this.encuadre = null;
+      this.parar();
+      this.limpiar();
+    }
+
+    // Copia de la foto al tamaño máximo que puede llegar a ocupar en esta
+    // pantalla (ahorra memoria con varias capas y gira más fluido). Siempre se
+    // pasa a ImageBitmap: se descomprime en segundo plano mientras carga, y no
+    // al dibujarla, que en aparatos lentos daba tirones al girar.
+    async reducir(fuente) {
+      const foto = { fuente, w: ancho(fuente), h: alto(fuente) };
+      if (!window.createImageBitmap) return foto;
+      let opciones;
+      if (this.encuadre) {
+        const v = this.encuadreConMargen();
+        const dpr = window.devicePixelRatio || 1;
+        const maxW = Math.max(screen.width || 0, innerWidth) * dpr;
+        const maxH = Math.max(screen.height || 0, innerHeight) * dpr;
+        const escala = Math.min(maxW / v.w, maxH / v.h);
+        if (escala < 0.9) {   // si casi no se gana nada, se deja a su tamaño
+          opciones = {
+            resizeWidth: Math.round(foto.w * escala),
+            resizeHeight: Math.round(foto.h * escala),
+            resizeQuality: "high"
+          };
+        }
+      }
+      if (!opciones && fuente.close) return foto;
+      try {
+        foto.fuente = await createImageBitmap(fuente, opciones);
+        cerrar(fuente);
+      } catch (e) { /* navegador sin esta opción: se usa la original */ }
+      return foto;
+    }
+
+    // Suelta la memoria de las fotos de la máquina anterior al momento.
+    liberar() {
+      for (const capa of this.capas) for (const foto of capa.fotos) if (foto) cerrar(foto.fuente);
+    }
+
+    // Encuadre: la caja calculada por optimizar_fotos.py o, si no hay, la parte
+    // opaca de la primera foto que llega. Después queda fijo.
+    medirEncuadre(img) {
+      const w0 = ancho(img);
+      const h0 = alto(img);
+      const caja = this.maquina && this.maquina.caja;
+      if (caja && caja.length === 4) {
+        this.encuadre = { x: caja[0] * w0, y: caja[1] * h0, w: (caja[2] - caja[0]) * w0, h: (caja[3] - caja[1]) * h0 };
+        return;
+      }
+      try {
+        const escala = ANCHO_ANALISIS / w0;
+        const w = ANCHO_ANALISIS;
+        const h = Math.max(1, Math.round(h0 * escala));
+        this.analisis.width = w;
+        this.analisis.height = h;
+        this.analisisCtx.clearRect(0, 0, w, h);
+        this.analisisCtx.drawImage(img, 0, 0, w, h);
+        const datos = this.analisisCtx.getImageData(0, 0, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (datos[(y * w + x) * 4 + 3] > UMBRAL_ALFA) {
+              if (x < x0) x0 = x;
+              if (x > x1) x1 = x;
+              if (y < y0) y0 = y;
+              if (y > y1) y1 = y;
+            }
+          }
+        }
+        if (x1 < 0) throw new Error("foto vacía");
+        this.encuadre = { x: x0 / escala, y: y0 / escala, w: (x1 - x0 + 1) / escala, h: (y1 - y0 + 1) / escala };
+      } catch (e) {
+        // Si no se puede leer la imagen (p. ej. abierta como archivo local) se usa la foto entera.
+        this.encuadre = { x: 0, y: 0, w: w0, h: h0 };
+      }
+    }
+
+    encuadreConMargen() {
+      const e = this.encuadre;
+      // Margen alrededor de la máquina. Abajo hay más: ahí flota el control de giro.
+      const mx = Math.max(e.w * 0.05, 20);
+      const arriba = Math.max(e.h * 0.07, 20);
+      const abajo = Math.max(e.h * 0.17, 20);
+      return { x: e.x - mx, y: e.y - arriba, w: e.w + mx * 2, h: e.h + arriba + abajo };
+    }
+
+    // ---------- capas ----------
+
+    // visibles: { carpeta: opacidad (0 a 1) }. Las que no salen se apagan.
+    // Las capas que se encienden y no estaban cargadas se cargan ahora.
+    setCapas(visibles) {
+      for (const capa of this.capas) {
+        const alfa = Math.max(0, Math.min(1, visibles[capa.def.carpeta] || 0));
+        capa.objetivo = alfa;
+        if (alfa > 0) this.cargarCapa(capa);
+      }
+      this.pedirDibujo();
+    }
+
+    capaLista(carpeta) {
+      const capa = this.capas.find((c) => c.def.carpeta === carpeta);
+      return !!capa && capa.cargadas >= capa.total;
+    }
+
+    // Una capa envolvente no se vuelve translúcida hasta que hay algo que ver debajo.
+    objetivoReal(capa) {
+      if (!capa.def.envolvente || capa.objetivo >= 1 || capa.objetivo <= 0) return capa.objetivo;
+      const i = this.capas.indexOf(capa);
+      const debajo = this.capas.slice(0, i).some((c) => c.objetivo > 0 && c.fotos.some(Boolean));
+      return debajo ? capa.objetivo : 1;
+    }
+
+    // ---------- giro ----------
+
+    ir(indice) {
+      if (!this.total) return;
+      const n = ((Math.round(indice) % this.total) + this.total) % this.total;
+      if (n === this.indice) return;
+      this.indice = n;
+      this.onCambio(this.indice, this.total);
+      this.pedirDibujo();
+    }
+
+    girar(pasos) {
+      this.ir(this.indice + pasos);
+    }
+
+    grados() {
+      return this.total ? Math.round((this.indice * 360) / this.total) : 0;
+    }
+
+    autorotar(activar) {
+      this.auto = activar && this.total > 0;
+      this.ultimoAuto = performance.now();
+      this.pedirDibujo();
+    }
+
+    parar() {
+      this.auto = false;
+    }
+
+    // ---------- ratón y dedos ----------
+
+    posicion(ev) {
+      const caja = this.lienzo.getBoundingClientRect();
+      return { x: ev.clientX - caja.left, y: ev.clientY - caja.top };
+    }
+
+    // Girar arrastrando con un dedo o con el ratón. Con dos dedos no se gira,
+    // para no molestar si alguien pellizca la página.
+    escucharPunteros() {
+      const activos = new Set();
+      let gesto = null;
+
+      this.lienzo.addEventListener("pointerdown", (ev) => {
+        if (!this.total || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+        activos.add(ev.pointerId);
+        try { this.lienzo.setPointerCapture(ev.pointerId); } catch (e) { /* puntero ya liberado */ }
+        gesto = activos.size === 1 ? { xInicio: this.posicion(ev).x, indiceInicio: this.indice } : null;
+        this.lienzo.classList.add("arrastrando");
+        this.onInteraccion();
+      });
+
+      this.lienzo.addEventListener("pointermove", (ev) => {
+        if (!gesto || !activos.has(ev.pointerId)) return;
+        // Una vuelta completa ≈ arrastrar 1,2 veces el ancho del escenario.
+        const pxPorFoto = (this.lienzo.clientWidth * 1.2) / this.total;
+        this.ir(gesto.indiceInicio - (this.posicion(ev).x - gesto.xInicio) / pxPorFoto);
+      });
+
+      const soltar = (ev) => {
+        if (!activos.delete(ev.pointerId)) return;
+        gesto = null;
+        if (!activos.size) this.lienzo.classList.remove("arrastrando");
+      };
+      this.lienzo.addEventListener("pointerup", soltar);
+      this.lienzo.addEventListener("pointercancel", soltar);
+    }
+
+    // ---------- dibujo ----------
+
+    ajustarTamano() {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(1, Math.round(this.lienzo.clientWidth * dpr));
+      const h = Math.max(1, Math.round(this.lienzo.clientHeight * dpr));
+      if (this.lienzo.width !== w || this.lienzo.height !== h) {
+        this.lienzo.width = w;
+        this.lienzo.height = h;
+        this.dibujar();
+      }
+    }
+
+    setInsetIzq(px) {
+      if (Math.abs(px - this.insetIzq) < 1) return;
+      this.insetIzq = px;
+      this.pedirDibujo();
+    }
+
+    pedirDibujo() {
+      if (this.pendiente) return;
+      this.pendiente = true;
+      requestAnimationFrame((t) => {
+        this.pendiente = false;
+        this.paso(t);
+      });
+    }
+
+    paso(t) {
+      let seguir = false;
+      const dt = this.ultimoPaso ? Math.min(100, t - this.ultimoPaso) : 16;
+      this.ultimoPaso = t;
+
+      if (this.auto) {
+        // Avanza las fotos que tocan por el tiempo pasado (aunque el navegador se haya retrasado).
+        const pasos = Math.floor((t - this.ultimoAuto) / MS_POR_FOTO_AUTO);
+        if (pasos > 0) {
+          this.ultimoAuto += pasos * MS_POR_FOTO_AUTO;
+          this.indice = (this.indice + pasos) % this.total;
+          this.onCambio(this.indice, this.total);
+        }
+        seguir = true;
+      }
+
+      // Fundido de las capas hacia su opacidad.
+      const paso = dt / MS_FUNDIDO_CAPA;
+      for (const capa of this.capas) {
+        const objetivo = this.objetivoReal(capa);
+        if (capa.alfa !== objetivo) {
+          capa.alfa = capa.alfa < objetivo ? Math.min(objetivo, capa.alfa + paso) : Math.max(objetivo, capa.alfa - paso);
+          seguir = true;
+        }
+      }
+
+      this.dibujar();
+      if (seguir) this.pedirDibujo();
+      else this.ultimoPaso = 0;
+    }
+
+    // Foto de una capa para el ángulo actual o, mientras carga, la más cercana.
+    fotoVisible(capa) {
+      if (!capa.total) return null;
+      const i = Math.round((this.indice * capa.total) / this.total) % capa.total;
+      if (capa.fotos[i]) return capa.fotos[i];
+      for (let d = 1; d < capa.total; d++) {
+        const a = capa.fotos[(i + d) % capa.total];
+        if (a) return a;
+        const b = capa.fotos[(i - d + capa.total) % capa.total];
+        if (b) return b;
+      }
+      return null;
+    }
+
+    limpiar() {
+      this.ctx.clearRect(0, 0, this.lienzo.width, this.lienzo.height);
+    }
+
+    // Dónde va la foto en el lienzo (para la capa que sea: todas miden lo mismo).
+    colocacion(foto) {
+      const dpr = window.devicePixelRatio || 1;
+      const inset = Math.min(this.insetIzq * dpr, this.lienzo.width * 0.24);
+      const cw = this.lienzo.width - inset;
+      const ch = this.lienzo.height;
+      const v = this.encuadreConMargen();
+      const escala = Math.min(cw / v.w, ch / v.h);
+      const ox = inset + (cw - v.w * escala) / 2 - v.x * escala;
+      const oy = (ch - v.h * escala) / 2 - v.y * escala;
+      return { x: ox, y: oy, w: foto.w * escala, h: foto.h * escala };
+    }
+
+    dibujar() {
+      this.limpiar();
+      if (!this.encuadre) return;
+      let caja = null;
+      this.ctx.imageSmoothingEnabled = true;
+      this.ctx.imageSmoothingQuality = "high";
+      for (const capa of this.capas) {
+        if (capa.alfa <= 0.002) continue;
+        const foto = this.fotoVisible(capa);
+        if (!foto) continue;
+        caja = caja || this.colocacion(foto);
+        this.ctx.globalAlpha = capa.alfa;
+        this.ctx.drawImage(foto.fuente, caja.x, caja.y, caja.w, caja.h);
+      }
+      this.ctx.globalAlpha = 1;
+      if (caja) this.difuminarBordes(caja.x, caja.y, caja.w, caja.h);
+    }
+
+    // La sombra del render llega al borde de la foto; si el escenario es más
+    // alto o más ancho que la foto se vería un corte recto. Se funde a transparente.
+    difuminarBordes(x, y, w, h) {
+      const ctx = this.ctx;
+      const banda = h * 0.08;
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      const bordes = [
+        [x, y, x, y + banda, x, y, w, banda],
+        [x, y + h, x, y + h - banda, x, y + h - banda, w, banda],
+        [x, y, x + banda, y, x, y, banda, h],
+        [x + w, y, x + w - banda, y, x + w - banda, y, banda, h]
+      ];
+      for (const [x0, y0, x1, y1, rx, ry, rw, rh] of bordes) {
+        const g = ctx.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, "rgba(0,0,0,1)");
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+      ctx.restore();
+    }
+  }
+
+  window.Visor360 = Visor360;
+})();

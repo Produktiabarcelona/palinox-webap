@@ -1,0 +1,743 @@
+// Une la lista de máquinas, el menú "Otras máquinas", el panel de capas, la
+// distribución de planta y el visor 360.
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const maquinas = window.MAQUINAS;
+
+  let maquinaActual = null;
+  let tocado = false; // el visitante ya ha movido algo en esta máquina: no girar solo
+  let esperaCarga = 0;
+
+  // ---------- transición entre máquinas ----------
+  // La máquina anterior se encoge y se desvanece, una onda azul se abre desde
+  // el centro y la nueva crece hasta su sitio en cuanto está su primera foto.
+  // La barra de carga solo sale si tras ESPERA_BARRA_MS no hay nada que enseñar.
+  const ESPERA_BARRA_MS = 1000;
+  const ENTRADA_TRAS_MS = 340;
+  let inicioTransicion = 0;
+
+  // Reinicia una animación CSS aunque la anterior no haya terminado.
+  function animar(elemento, clase) {
+    elemento.classList.remove(clase);
+    void elemento.offsetWidth;
+    elemento.classList.add(clase);
+  }
+
+  function transicion() {
+    const lienzo = $("lienzo");
+    const salida = $("lienzo-salida");
+    salida.width = lienzo.width;
+    salida.height = lienzo.height;
+    const ctx = salida.getContext("2d");
+    ctx.clearRect(0, 0, salida.width, salida.height);
+    ctx.drawImage(lienzo, 0, 0);
+    lienzo.classList.remove("entrando");
+    inicioTransicion = performance.now();
+    animar(salida, "saliendo");
+    animar($("ola"), "abriendo");
+  }
+
+  // ---------- visor ----------
+
+  const visor = new Visor360($("lienzo"), {
+    onCambio: pintarAngulo,
+    onProgreso(cargadas, total) {
+      $("barra-carga").style.width = `${(cargadas / total) * 100}%`;
+      $("texto-carga").textContent = `Cargando imágenes ${cargadas} de ${total}`;
+      if (cargadas > 0) {
+        $("estado-vacio").hidden = true;
+        $("estado-carga").hidden = true;
+        clearTimeout(esperaCarga);
+      }
+      if (cargadas === 1) {
+        const espera = ENTRADA_TRAS_MS - (performance.now() - inicioTransicion);
+        $("lienzo").style.animationDelay = `${Math.max(0, Math.round(espera))}ms`;
+        animar($("lienzo"), "entrando");
+      }
+    },
+    onProgresoCapa: pintarCargaCapa,
+    onInteraccion: pararGiro
+  });
+
+  // En pantalla táctil, mantener pulsado no abre el menú del navegador.
+  if (window.MODO_KIOSCO || window.matchMedia("(any-pointer: coarse)").matches) {
+    document.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  }
+
+  function pintarAngulo(indice, total) {
+    $("deslizador").value = indice;
+    $("grados").textContent = `${total ? Math.round((indice * 360) / total) : 0}°`;
+    const porcentaje = total > 1 ? (indice / (total - 1)) * 100 : 0;
+    $("deslizador").style.setProperty("--progreso", `${porcentaje}%`);
+  }
+
+  function setAutorotar(activo) {
+    visor.autorotar(activo);
+    $("btn-autorotar").setAttribute("aria-pressed", String(visor.auto));
+  }
+
+  // El visitante toca algo: se para el giro automático y ya no arranca solo.
+  function pararGiro() {
+    tocado = true;
+    setAutorotar(false);
+  }
+
+  function alternarGiro() {
+    tocado = true;
+    setAutorotar(!visor.auto);
+  }
+
+  function setControles(activos) {
+    for (const id of ["btn-anterior", "btn-siguiente", "deslizador", "btn-autorotar"]) {
+      $(id).disabled = !activos;
+    }
+  }
+
+  // ---------- capas ----------
+  // "Activar capas" apagado: la máquina tal cual (su capa principal).
+  // Encendido: se ven las capas marcadas; el cerramiento (envolvente) se vuelve
+  // translúcido, como en rayos X, para ver lo de dentro.
+
+  const ALFA_RAYOS_X = 0.26;
+  const ICONOS_CAPA = {
+    estructura: '<path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5"/><path d="M4 16.5L12 21l8-4.5"/>',
+    cinta: '<rect x="3" y="9" width="18" height="6" rx="3"/><circle cx="6" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
+    aire: '<path d="M3 8h11a3 3 0 1 0-3-3"/><path d="M3 12h15a3 3 0 1 1-3 3"/><path d="M3 16h7"/>',
+    evaporador: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="4.5"/><path d="M12 7.5v9M7.5 12h9"/>',
+    espiral: '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/><path d="M5 10c3 1.8 11 1.8 14 0M5 14.5c3 1.8 11 1.8 14 0"/>'
+  };
+  let capasActivas = false;
+  let capasVisibles = new Set();
+
+  function pintarPanelCapas() {
+    const maquina = maquinaActual;
+    const panel = $("panel-capas");
+    panel.hidden = !(maquina && maquina.conCapas);
+    if (panel.hidden) return ajustarInset();
+    $("activar-capas").checked = capasActivas;
+    panel.classList.toggle("capas--activas", capasActivas);
+    const lista = $("lista-capas");
+    lista.replaceChildren();
+    // En el panel, la capa de arriba (la que se ve primero) va la primera.
+    for (const capa of [...maquina.capas].reverse()) {
+      if (!capa.fotos) continue;
+      const li = document.createElement("li");
+      li.dataset.capa = capa.carpeta;
+      li.innerHTML =
+        `<label class="capa">` +
+        `<svg class="capa__icono" viewBox="0 0 24 24" aria-hidden="true">${ICONOS_CAPA[capa.icono] || ICONOS_CAPA.estructura}</svg>` +
+        `<span class="capa__nombre"></span>` +
+        `<span class="capa__carga" hidden></span>` +
+        `<input class="casilla" type="checkbox">` +
+        `</label>`;
+      li.querySelector(".capa__nombre").textContent = capa.nombre;
+      const casilla = li.querySelector("input");
+      casilla.checked = capasVisibles.has(capa.carpeta);
+      casilla.disabled = !capasActivas;
+      casilla.addEventListener("change", () => {
+        if (casilla.checked) capasVisibles.add(capa.carpeta);
+        else capasVisibles.delete(capa.carpeta);
+        aplicarCapas();
+      });
+      lista.append(li);
+    }
+    ajustarInset();
+  }
+
+  function aplicarCapas() {
+    const maquina = maquinaActual;
+    if (!maquina || !maquina.principal) return;
+    const visibles = {};
+    if (!capasActivas || !maquina.conCapas) {
+      visibles[maquina.principal.carpeta] = 1;
+    } else {
+      for (const capa of maquina.capas) {
+        if (!capasVisibles.has(capa.carpeta)) continue;
+        visibles[capa.carpeta] = capa.envolvente ? ALFA_RAYOS_X : 1;
+      }
+    }
+    visor.setCapas(visibles);
+  }
+
+  function pintarCargaCapa(capa, cargadas, total) {
+    const li = document.querySelector(`#lista-capas li[data-capa="${CSS.escape(capa.carpeta)}"]`);
+    if (!li) return;
+    const texto = li.querySelector(".capa__carga");
+    texto.hidden = cargadas >= total;
+    texto.textContent = `${Math.round((cargadas / total) * 100)}%`;
+  }
+
+  function setCapasActivas(activas) {
+    capasActivas = activas;
+    pintarPanelCapas();
+    aplicarCapas();
+    // Mientras carga, las capas que ya están listas no enseñan porcentaje.
+    if (maquinaActual) for (const capa of maquinaActual.capas) if (visor.capaLista(capa.carpeta)) pintarCargaCapa(capa, 1, 1);
+  }
+
+  $("activar-capas").addEventListener("change", (ev) => {
+    tocado = true;
+    setCapasActivas(ev.target.checked);
+  });
+
+  // El panel se puede plegar (en pantallas pequeñas empieza plegado).
+  function setPanelPlegado(plegado) {
+    $("panel-capas").classList.toggle("capas--plegado", plegado);
+    $("btn-plegar-capas").setAttribute("aria-expanded", String(!plegado));
+    ajustarInset();
+  }
+  $("btn-plegar-capas").addEventListener("click", () => {
+    setPanelPlegado(!$("panel-capas").classList.contains("capas--plegado"));
+  });
+  if (window.matchMedia("(max-width: 860px), (max-height: 520px)").matches) setPanelPlegado(true);
+
+  // En pantallas anchas la máquina se encuadra un poco a la derecha del panel de capas.
+  function ajustarInset() {
+    const panel = $("panel-capas");
+    const escenario = $("escenario");
+    if (panel.hidden || panel.classList.contains("capas--plegado") || escenario.clientWidth < 900) return visor.setInsetIzq(0);
+    visor.setInsetIzq((panel.offsetLeft + panel.offsetWidth) * 0.55);
+  }
+  new ResizeObserver(ajustarInset).observe($("escenario"));
+
+  // ---------- selección de máquina ----------
+
+  function seleccionar(id, { actualizarUrl = true } = {}) {
+    const maquina = maquinas.find((m) => m.id === id);
+    if (!maquina || maquina === maquinaActual) return;
+    maquinaActual = maquina;
+    cerrarMenu();
+
+    $("titulo-maquina").textContent = maquina.nombre;
+    $("btn-info").hidden = !infoDe(maquina);
+    pintarFlechasMaquina();
+
+    for (const li of $("lista-maquinas").children) {
+      const activa = Number(li.dataset.id) === id;
+      li.querySelector("button").classList.toggle("maquina--activa", activa);
+      li.querySelector("button").setAttribute("aria-current", activa ? "true" : "false");
+    }
+    planta.setEtapa(maquina.etapa);
+    centrarEnPlanta(maquina.etapa);
+
+    setAutorotar(false);
+    tocado = false;
+    $("deslizador").max = Math.max(0, maquina.fotos - 1);
+    pintarAngulo(0, maquina.fotos);
+
+    // Cada máquina empieza con las capas apagadas y todas marcadas.
+    capasActivas = false;
+    capasVisibles = new Set(maquina.capas.map((c) => c.carpeta));
+    pintarPanelCapas();
+
+    if (actualizarUrl) history.replaceState(null, "", `${location.search}#maquina-${id}`);
+
+    if (!maquina.fotos) {
+      visor.vaciar();
+      setControles(false);
+      $("estado-carga").hidden = true;
+      $("estado-vacio").hidden = false;
+      $("estado-vacio").innerHTML =
+        `<span class="escenario__vacio-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg></span>` +
+        `<p class="escenario__vacio-titulo">Visor 360° en preparación</p>` +
+        `<p>Muy pronto podrás ver esta máquina en 360°.</p>`;
+      return;
+    }
+
+    setControles(true);
+    $("estado-vacio").hidden = true;
+    $("estado-carga").hidden = true;
+    transicion();
+    clearTimeout(esperaCarga);
+    esperaCarga = setTimeout(() => {
+      if (maquinaActual === maquina && $("estado-vacio").hidden) $("estado-carga").hidden = false;
+    }, ESPERA_BARRA_MS);
+    visor.cargar(maquina).then((ok) => {
+      if (maquinaActual !== maquina) return;
+      // Al cambiar de máquina empieza girando sola, cuando ya están todas las fotos.
+      if (ok && !tocado && !enInicio()) setAutorotar(true);
+      if (!ok) {
+        setControles(false);
+        $("estado-vacio").hidden = false;
+        $("estado-vacio").innerHTML =
+          `<p class="escenario__vacio-titulo">No se han podido cargar las imágenes</p>` +
+          `<p>Comprueba la conexión o vuelve a ejecutar <code>python herramientas/optimizar_fotos.py</code>.</p>`;
+      }
+    });
+  }
+
+  // Flechas de la cabecera: máquina anterior / siguiente.
+  function irMaquina(paso) {
+    if (!maquinaActual) return;
+    const i = maquinas.indexOf(maquinaActual) + paso;
+    if (i >= 0 && i < maquinas.length) seleccionar(maquinas[i].id);
+  }
+
+  function pintarFlechasMaquina() {
+    const i = maquinas.indexOf(maquinaActual);
+    $("btn-maquina-anterior").classList.toggle("oculto", i <= 0);
+    $("btn-maquina-siguiente").classList.toggle("oculto", i < 0 || i >= maquinas.length - 1);
+  }
+
+  // ---------- lista ----------
+
+  for (const maquina of maquinas) {
+    const li = document.createElement("li");
+    li.dataset.id = maquina.id;
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "maquina" + (maquina.fotos ? "" : " maquina--sin-fotos");
+    boton.innerHTML =
+      `<span class="maquina__numero">${maquina.id}</span>` +
+      `<span class="maquina__nombre"></span>` +
+      `<svg class="maquina__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+    boton.querySelector(".maquina__nombre").textContent = maquina.nombre;
+    boton.title = maquina.fotos ? maquina.nombre : `${maquina.nombre} (visor 360° en preparación)`;
+    boton.addEventListener("click", () => seleccionar(maquina.id));
+    li.append(boton);
+    $("lista-maquinas").append(li);
+  }
+
+  // ---------- menú "Otras máquinas" ----------
+
+  function modelosDe(maquina) {
+    const familia = maquina.familia && (window.FAMILIAS || {})[maquina.familia];
+    if (!familia) return maquinas.map((m) => ({ nombre: m.corto || m.nombre, maquina: m }));
+    return familia.map((nombre) => ({ nombre, maquina: maquinas.find((m) => m.corto === nombre) || null }));
+  }
+
+  function pintarMenu() {
+    const lista = $("lista-modelos");
+    lista.replaceChildren();
+    for (const modelo of modelosDe(maquinaActual)) {
+      const li = document.createElement("li");
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "modelo";
+      const actual = modelo.maquina === maquinaActual;
+      if (actual) boton.classList.add("modelo--actual");
+      boton.setAttribute("aria-current", actual ? "true" : "false");
+      boton.innerHTML =
+        `<span class="modelo__nombre"></span>` +
+        (actual ? `<svg class="modelo__ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>` : "") +
+        (modelo.maquina ? "" : `<span class="modelo__pronto">Próximamente</span>`);
+      boton.querySelector(".modelo__nombre").textContent = modelo.nombre;
+      if (!modelo.maquina) boton.disabled = true;
+      else boton.addEventListener("click", () => { cerrarMenu(); seleccionar(modelo.maquina.id); });
+      li.append(boton);
+      lista.append(li);
+    }
+  }
+
+  function abrirMenu() {
+    if (!maquinaActual) return;
+    pintarMenu();
+    $("menu-maquinas").hidden = false;
+    animar($("menu-maquinas"), "selector__menu--abriendo");
+    $("btn-selector").setAttribute("aria-expanded", "true");
+    const actual = $("lista-modelos").querySelector(".modelo--actual") || $("lista-modelos").querySelector("button:not(:disabled)");
+    if (actual) actual.focus({ preventScroll: true });
+  }
+
+  function cerrarMenu() {
+    if ($("menu-maquinas").hidden) return;
+    $("menu-maquinas").hidden = true;
+    $("btn-selector").setAttribute("aria-expanded", "false");
+  }
+
+  const menuAbierto = () => !$("menu-maquinas").hidden;
+  $("btn-selector").addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    if (menuAbierto()) cerrarMenu();
+    else abrirMenu();
+  });
+  document.addEventListener("pointerdown", (ev) => {
+    if (menuAbierto() && !ev.target.closest("#selector")) cerrarMenu();
+  });
+
+  // ---------- distribución de planta ----------
+
+  const planta = new Planta({
+    contenedor: $("planta-etapas"),
+    etapas: window.ETAPAS,
+    maquinas,
+    onSeleccion: (id, etapa) => {
+      // Si la máquina que se ve ya es de esa etapa, se queda.
+      if (maquinaActual && maquinaActual.etapa === etapa) return;
+      seleccionar(id);
+    }
+  });
+
+  // En el móvil la planta se desplaza de lado: se centra en la etapa elegida.
+  function centrarEnPlanta(etapa) {
+    const contenedor = $("planta-etapas");
+    if (contenedor.scrollWidth <= contenedor.clientWidth) return;
+    const x = planta.centroDe(etapa);
+    if (x === null) return;
+    contenedor.scrollTo({ left: x - contenedor.clientWidth / 2, behavior: "smooth" });
+  }
+
+  // ---------- controles ----------
+
+  $("btn-anterior").addEventListener("click", () => { pararGiro(); visor.girar(-1); });
+  $("btn-siguiente").addEventListener("click", () => { pararGiro(); visor.girar(1); });
+  $("deslizador").addEventListener("input", (ev) => { pararGiro(); visor.ir(Number(ev.target.value)); });
+  $("btn-autorotar").addEventListener("click", alternarGiro);
+  $("btn-maquina-anterior").addEventListener("click", () => irMaquina(-1));
+  $("btn-maquina-siguiente").addEventListener("click", () => irMaquina(1));
+
+  // ---------- pantalla completa ----------
+  // Android (Chrome) y Windows (Chrome/Edge) lo permiten; en iPhone no existe
+  // y el botón no se muestra. Se sale con el mismo botón o con Esc.
+  const raiz = document.documentElement;
+  const pedirPantalla = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+  const salirPantalla = document.exitFullscreen || document.webkitExitFullscreen;
+  const enPantallaCompleta = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  if (pedirPantalla && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    const botonesPantalla = [$("btn-pantalla"), $("btn-pantalla-inicio")];
+    for (const boton of botonesPantalla) {
+      boton.hidden = false;
+      boton.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const r = enPantallaCompleta() ? salirPantalla.call(document) : pedirPantalla.call(raiz, { navigationUI: "hide" });
+        if (r && r.catch) r.catch(() => {});
+      });
+    }
+    const pintarPantalla = () => {
+      const activa = enPantallaCompleta();
+      document.body.classList.toggle("pantalla-completa", activa);
+      for (const boton of botonesPantalla) {
+        boton.setAttribute("aria-label", activa ? "Salir de pantalla completa" : "Pantalla completa");
+        boton.title = boton.getAttribute("aria-label");
+      }
+    };
+    document.addEventListener("fullscreenchange", pintarPantalla);
+    document.addEventListener("webkitfullscreenchange", pintarPantalla);
+  }
+
+  document.addEventListener("keydown", (ev) => {
+    // Con la ficha abierta, las teclas no mueven nada de debajo; Esc la cierra.
+    if (fichaAbierta()) {
+      if (ev.key === "Escape") cerrarFicha();
+      return;
+    }
+    if (menuAbierto()) {
+      if (ev.key === "Escape") { cerrarMenu(); $("btn-selector").focus({ preventScroll: true }); }
+      else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        const botones = [...$("lista-modelos").querySelectorAll("button:not(:disabled)")];
+        const i = botones.indexOf(document.activeElement);
+        const siguiente = botones[(i + (ev.key === "ArrowDown" ? 1 : -1) + botones.length) % botones.length];
+        if (siguiente) siguiente.focus();
+      }
+      return;
+    }
+    if (ev.target.closest("input, textarea")) return;
+    if (ev.key === "ArrowLeft") { pararGiro(); visor.girar(-1); }
+    else if (ev.key === "ArrowRight") { pararGiro(); visor.girar(1); }
+    else if (ev.key === "ArrowUp" || ev.key === "PageUp") { ev.preventDefault(); irMaquina(-1); }
+    else if (ev.key === "ArrowDown" || ev.key === "PageDown") { ev.preventDefault(); irMaquina(1); }
+    else if (ev.key === " " && maquinaActual && maquinaActual.fotos && !ev.target.closest("button")) { ev.preventDefault(); alternarGiro(); }
+    else if ((ev.key === "c" || ev.key === "C") && maquinaActual && maquinaActual.conCapas) setCapasActivas(!capasActivas);
+  });
+
+  // ---------- ficha de la máquina ----------
+  // "Detalles de máquina": ventana con la descripción (js/info-maquinas.js) y
+  // la máquina tal como se está viendo (con sus capas).
+
+  const CIERRE_FICHA_MS = 200;   // lo que dura la animación de cierre (estilos.css)
+  let girabaAntesDeFicha = false;
+  let cierreFicha = 0;
+
+  function infoDe(maquina) {
+    return maquina && (window.INFO_MAQUINAS || {})[maquina.id];
+  }
+
+  function fichaAbierta() {
+    return !$("ficha").hidden && !$("ficha").classList.contains("ficha--cerrando");
+  }
+
+  function abrirFicha() {
+    const info = infoDe(maquinaActual);
+    if (!info) return;
+    clearTimeout(cierreFicha);
+    $("ficha-titulo").textContent = info.titulo;
+    $("ficha-contenido").innerHTML = info.html;   // HTML de js/info-maquinas.js, no lo escribe el visitante
+    $("ficha-texto").scrollTop = 0;
+    girabaAntesDeFicha = visor.auto;
+    setAutorotar(false);
+    const ficha = $("ficha");
+    ficha.classList.remove("ficha--cerrando");
+    ficha.hidden = false;
+    animar(ficha, "ficha--abriendo");
+    $("ficha-cerrar").focus({ preventScroll: true });
+    pintarFotoFicha();
+  }
+
+  // La máquina tal como se está viendo: copia del visor, recortada a la máquina.
+  function pintarFotoFicha() {
+    const foto = $("ficha-foto");
+    const lienzo = $("lienzo");
+    let caja = null;
+    try {
+      caja = cajaMaquina(lienzo);
+    } catch (e) {
+      // Abierta como archivo (file://): el navegador no deja leer el visor.
+    }
+    if (caja) {
+      foto.width = caja.w;
+      foto.height = caja.h;
+      foto.getContext("2d").drawImage(lienzo, caja.x, caja.y, caja.w, caja.h, 0, 0, caja.w, caja.h);
+      difuminarBordes(foto, caja.margen, caja.margen);
+      return;
+    }
+    foto.width = foto.height = 1;
+    if (!maquinaActual.fotos) return;
+    const maquina = maquinaActual;
+    const img = new Image();
+    img.onload = () => {
+      if (maquina !== maquinaActual) return;
+      foto.width = img.naturalWidth;
+      foto.height = img.naturalHeight;
+      foto.getContext("2d").drawImage(img, 0, 0);
+      difuminarBordes(foto, foto.width * 0.08, foto.height * 0.14);
+    };
+    img.src = rutaFoto(maquina, maquina.principal, visor.indice + 1, tamanoFotos());
+  }
+
+  // Rectángulo que ocupa la máquina en el visor (sin el aire de alrededor), con margen.
+  function cajaMaquina(lienzo) {
+    const escala = 320 / lienzo.width;
+    const w = 320;
+    const h = Math.max(1, Math.round(lienzo.height * escala));
+    const copia = document.createElement("canvas");
+    copia.width = w;
+    copia.height = h;
+    const ctx = copia.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(lienzo, 0, 0, w, h);
+    const datos = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (datos[(y * w + x) * 4 + 3] > 60) {
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return null;
+    const margen = 0.1 * Math.max(x1 - x0, y1 - y0);
+    const izq = Math.max(0, (x0 - margen) / escala);
+    const arriba = Math.max(0, (y0 - margen) / escala);
+    const der = Math.min(lienzo.width, (x1 + 1 + margen) / escala);
+    const abajo = Math.min(lienzo.height, (y1 + 1 + margen) / escala);
+    return {
+      x: Math.round(izq), y: Math.round(arriba), w: Math.round(der - izq), h: Math.round(abajo - arriba),
+      margen: Math.round(margen / escala)
+    };
+  }
+
+  // Funde los cuatro bordes de la imagen a transparente.
+  function difuminarBordes(lienzo, bx, by) {
+    const ctx = lienzo.getContext("2d");
+    const w = lienzo.width;
+    const h = lienzo.height;
+    const franja = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(0.45, "rgba(0,0,0,0.35)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(rx, ry, rw, rh);
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = "destination-out";
+    franja(0, 0, bx, 0, 0, 0, bx, h);
+    franja(w, 0, w - bx, 0, w - bx, 0, bx, h);
+    franja(0, 0, 0, by, 0, 0, w, by);
+    franja(0, h, 0, h - by, 0, h - by, w, by);
+    ctx.restore();
+  }
+
+  function cerrarFicha({ animada = true } = {}) {
+    const ficha = $("ficha");
+    if (ficha.hidden) return;
+    const terminar = () => {
+      ficha.hidden = true;
+      ficha.classList.remove("ficha--abriendo", "ficha--cerrando");
+    };
+    if (girabaAntesDeFicha && !enInicio()) setAutorotar(true);
+    girabaAntesDeFicha = false;
+    if (!animada) return terminar();
+    ficha.classList.add("ficha--cerrando");
+    cierreFicha = setTimeout(terminar, CIERRE_FICHA_MS);
+    $("btn-info").focus({ preventScroll: true });
+  }
+
+  $("btn-info").addEventListener("click", abrirFicha);
+  $("ficha-cerrar").addEventListener("click", () => cerrarFicha());
+  $("ficha-fondo").addEventListener("click", () => cerrarFicha());
+
+  // ---------- modo kiosco ----------
+  // Pantalla táctil de exposición (web abierta con ?kiosco). Empieza en la
+  // pantalla de inicio; tocándola se entra al showroom. Si nadie toca la
+  // pantalla en ESPERA_INICIO_MS, vuelve a la pantalla de inicio. Un círculo
+  // en la cabecera va vaciándose con el tiempo que queda.
+
+  const ESPERA_INICIO_MS = 90 * 1000;
+  const RECARGA_MS = 12 * 60 * 60 * 1000;   // encendida 24/7: al volver al inicio, si lleva 12 h, se recarga para soltar memoria
+  let esperaInicio = 0;
+
+  // Transición de "Entrar al showroom" (duraciones en ms, iguales que en estilos.css).
+  const CORTINA_CUBRE_MS = 500;
+  const CORTINA_LOGO_MS = 380;
+  const CORTINA_ABRE_MS = 650;
+  const sinAnimaciones = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  let finEspera = 0;
+  let relojCuenta = 0;
+
+  function enInicio() {
+    return document.documentElement.classList.contains("en-inicio");
+  }
+
+  // La máquina de la portada: la primera con capas (o con fotos), en el ángulo
+  // de window.PORTADA_FOTO. Las capas se apilan y el cerramiento se funde.
+  function montarPortada() {
+    const maquina = maquinas.find((m) => m.conCapas) || maquinas.find((m) => m.fotos);
+    if (!maquina) return;
+    const n = Math.min(window.PORTADA_FOTO || 1, maquina.fotos);
+    const contenedor = $("inicio-maquina");
+    for (const capa of maquina.capas) {
+      if (!capa.fotos) continue;
+      const img = new Image();
+      img.alt = "";
+      img.draggable = false;
+      img.decoding = "async";
+      img.className = "inicio__capa" + (capa.envolvente ? " inicio__capa--envolvente" : "");
+      img.src = rutaFoto(maquina, capa, Math.min(n, capa.fotos), tamanoFotos());
+      contenedor.append(img);
+    }
+  }
+
+  function mostrarInicio({ volviendo = true } = {}) {
+    if (performance.now() > RECARGA_MS) return location.reload();
+    clearTimeout(esperaInicio);
+    clearInterval(relojCuenta);
+    cerrarFicha({ animada: false });
+    cerrarMenu();
+    setAutorotar(false);
+    const inicio = $("inicio");
+    inicio.classList.remove("inicio--saliendo");
+    if (volviendo) animar(inicio, "inicio--volviendo");
+    document.documentElement.classList.add("en-inicio");
+    $("cuenta-atras").hidden = true;
+    // El siguiente visitante empieza por la primera máquina con fotos.
+    const primera = maquinas.find((m) => m.fotos) || maquinas[0];
+    if (maquinaActual === primera) setCapasActivas(false);
+    seleccionar(primera.id);
+  }
+
+  function entrarShowroom(ev) {
+    const inicio = $("inicio");
+    if (!enInicio() || inicio.classList.contains("inicio--saliendo")) return;
+    inicio.classList.remove("inicio--volviendo");
+    tocado = false;
+    if (maquinaActual && maquinaActual.fotos && visor.total) setAutorotar(true);
+
+    const mostrarMaquina = () => {
+      animar($("ola"), "abriendo");
+      $("lienzo").style.animationDelay = "0ms";
+      animar($("lienzo"), "entrando");
+    };
+
+    if (sinAnimaciones.matches) {
+      document.documentElement.classList.remove("en-inicio");
+      mostrarMaquina();
+      return reiniciarEspera();
+    }
+
+    // 1. Onda azul desde donde se ha tocado (o desde el centro si no hay punto).
+    const tocadoAqui = ev && ev.detail > 0;
+    const x = tocadoAqui ? ev.clientX : innerWidth / 2;
+    const y = tocadoAqui ? ev.clientY : innerHeight / 2;
+    const radio = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+    Object.assign($("cortina-circulo").style, {
+      width: `${radio * 2}px`, height: `${radio * 2}px`, left: `${x - radio}px`, top: `${y - radio}px`
+    });
+    const cortina = $("cortina");
+    cortina.className = "cortina";
+    void cortina.offsetWidth;
+    cortina.classList.add("cortina--activa");
+    inicio.classList.add("inicio--saliendo");
+    reiniciarEspera();
+
+    // 2. Pantalla azul entera: se quita la portada por detrás y sale el logo.
+    setTimeout(() => {
+      document.documentElement.classList.remove("en-inicio");
+      inicio.classList.remove("inicio--saliendo");
+      cortina.classList.add("cortina--puertas");
+    }, CORTINA_CUBRE_MS);
+
+    // 3. El azul se abre como dos puertas y aparece la máquina.
+    setTimeout(() => {
+      cortina.classList.add("cortina--abrir");
+      mostrarMaquina();
+    }, CORTINA_CUBRE_MS + CORTINA_LOGO_MS);
+
+    setTimeout(() => { cortina.className = "cortina"; }, CORTINA_CUBRE_MS + CORTINA_LOGO_MS + CORTINA_ABRE_MS);
+  }
+
+  function pintarCuenta() {
+    const quedan = Math.max(0, Math.ceil((finEspera - performance.now()) / 1000));
+    $("cuenta-segundos").textContent = quedan;
+    $("cuenta-atras").classList.toggle("cuenta-atras--ultimos", quedan <= 15);
+  }
+
+  // Cualquier uso de la pantalla vuelve a poner la cuenta atrás al principio.
+  function reiniciarEspera() {
+    if (enInicio() && !$("inicio").classList.contains("inicio--saliendo")) return;
+    clearTimeout(esperaInicio);
+    esperaInicio = setTimeout(mostrarInicio, ESPERA_INICIO_MS);
+    finEspera = performance.now() + ESPERA_INICIO_MS;
+    const circulo = $("cuenta-atras");
+    circulo.hidden = false;
+    circulo.style.setProperty("--espera", `${ESPERA_INICIO_MS}ms`);
+    animar(circulo, "cuenta-atras--corriendo");
+    pintarCuenta();
+    clearInterval(relojCuenta);
+    relojCuenta = setInterval(pintarCuenta, 250);
+  }
+
+  // Tocar, hacer clic y teclear cuentan siempre. Mover el ratón y desplazar
+  // también, pero como mucho una vez por segundo.
+  let ultimoMovimiento = 0;
+  function actividad(ev) {
+    if (ev.type === "pointermove" || ev.type === "scroll") {
+      const ahora = performance.now();
+      if (ahora - ultimoMovimiento < 1000) return;
+      ultimoMovimiento = ahora;
+    }
+    reiniciarEspera();
+  }
+
+  if (window.MODO_KIOSCO) {
+    // Que no se pueda ampliar la página con dos dedos y quedarse "atascada".
+    document.querySelector('meta[name="viewport"]').content += ", maximum-scale=1, user-scalable=no";
+    for (const tipo of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) {
+      document.addEventListener(tipo, actividad, { capture: true, passive: true });
+    }
+    montarPortada();
+    $("inicio").addEventListener("click", entrarShowroom);
+  }
+
+  // Se abre la máquina de la dirección (#maquina-2) o, si no hay, la primera con fotos.
+  const inicial = /^#maquina-(\d+)$/.exec(location.hash);
+  const porDefecto = (maquinas.find((m) => m.fotos) || maquinas[0]).id;
+  const idInicial = inicial && maquinas.some((m) => m.id === Number(inicial[1])) ? Number(inicial[1]) : porDefecto;
+  seleccionar(idInicial, { actualizarUrl: false });
+  if (window.MODO_KIOSCO) mostrarInicio({ volviendo: false });
+})();

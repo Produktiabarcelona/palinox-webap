@@ -1,0 +1,14 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "palinox",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "herramientas/servidor.py",
+        "8090"
+      ],
+      "port": 8090
+    }
+  ]
+}
