@@ -46,7 +46,7 @@ window.MAQUINAS = [
 // que coinciden con el nombre corto de una máquina de la lista la abren; el
 // resto sale como "Próximamente". Una máquina sin familia muestra todas.
 window.FAMILIAS = {
-  congelacion: ["Cyclone IQF", "Snow Storm", "Spiroblow", "Blizzard", "Tornado"]
+  congelacion: ["Cyclone IQF", "Snow Storm", "Spiroblow"]
 };
 
 // Pantalla de inicio del modo kiosco: ángulo (nº de foto) en el que se ve la

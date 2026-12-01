@@ -69,7 +69,7 @@ Los renders originales (PNG) **no se suben a GitHub**: la web solo usa las copia
 
 - **Logo oficial**: `assets/logo/logo-blanco.webp` es una reconstrucción provisional hecha a partir del mockup (`herramientas/crear_marca.py`). Sustitúyelo por el logo oficial en blanco con fondo transparente.
 - **Textos de las fichas**: la ficha del Spiroblow (`js/info-maquinas.js`) es un texto provisional. Poner los Word oficiales en `textos/` y ejecutar `python herramientas/textos_maquinas.py`.
-- **Renders del resto de máquinas** (Cyclone IQF, descongelador, cocedero, enfriador por ducha) y de los modelos Snow Storm, Blizzard y Tornado: ahora salen como "Visor 360° en preparación" / "Próximamente".
+- **Renders del resto de máquinas** (Cyclone IQF, descongelador, cocedero, enfriador por ducha) y del modelo Snow Storm: ahora salen como "Visor 360° en preparación" / "Próximamente".
 
 ## Publicar
 
