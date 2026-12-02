@@ -48,6 +48,8 @@ Una máquina puede tener varios renders 360° hechos **con la misma cámara y el
 
 Las capas se declaran en `js/maquinas.js` (nombre, icono, orden de abajo arriba). Para añadir otra pasada (cinta transportadora, flujo de aire…) basta con renderizarla con la misma cámara y fondo transparente, guardarla en `assets/maquinas/<máquina>/<capa>/` y declararla.
 
+Las capas se dibujan siempre en el mismo orden. Si cada pasada se renderiza sola (sin *holdout*), una pieza que en unos ángulos está delante de otra y en otros detrás no puede quedar bien en toda la vuelta: por eso la capa `principal` debe ser la máquina exterior **completa** (con todo lo que se ve por fuera) y las demás, piezas de dentro del cerramiento. El orden de las Snow Storm (evaporadores, cinta, estructura, entrada/salida y cerramiento arriba) es el que queda bien vistas de frente.
+
 ## Fotos originales (no están en el repositorio)
 
 Los renders originales (PNG) **no se suben a GitHub**: la web solo usa las copias WebP de `web/`, que sí están versionadas. Guarda los originales en otro sitio (disco, NAS, nube).
@@ -69,7 +71,8 @@ Los renders originales (PNG) **no se suben a GitHub**: la web solo usa las copia
 
 - **Logo oficial**: `assets/logo/logo-blanco.webp` es una reconstrucción provisional hecha a partir del mockup (`herramientas/crear_marca.py`). Sustitúyelo por el logo oficial en blanco con fondo transparente.
 - **Textos de las fichas**: la ficha del Spiroblow (`js/info-maquinas.js`) es un texto provisional. Poner los Word oficiales en `textos/` y ejecutar `python herramientas/textos_maquinas.py`.
-- **Renders del resto de máquinas** (Cyclone IQF, descongelador, cocedero, enfriador por ducha) y del modelo Snow Storm: ahora salen como "Visor 360° en preparación" / "Próximamente".
+- **Cyclone IQF**: los renders (`Imports/CYCLONE/`, 2-12-2026) aún no están completos: a `03_Cyclon_EXT` le falta la foto 7 (archivo vacío) y `04_Cinta_intermedia` y `05_Secado_INT` van por la 17 de 36. Además `03_Cyclon_EXT` es solo el túnel: para la vista normal hace falta una pasada exterior con todo junto (túnel, tolva y cintas), como la `EXT` de las Snow Storm.
+- **Renders del descongelador, el cocedero y el enfriador por ducha**: ahora salen como "Visor 360° en preparación".
 
 ## Publicar
 

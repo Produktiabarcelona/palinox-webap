@@ -37,16 +37,36 @@ window.MAQUINAS = [
       { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
     ]
   },
-  { id: 3, nombre: "Descongelador rápido", corto: "Descongelador", carpeta: "03_descongelador", etapa: 1 },
-  { id: 4, nombre: "Cocedero industrial", corto: "Cocedero", carpeta: "04_cocedero", etapa: 1 },
-  { id: 5, nombre: "Enfriador por ducha", corto: "Enfriador por ducha", carpeta: "05_enfriador_ducha", etapa: 1 }
+  {
+    id: 3, nombre: "Túnel de congelación Snow Storm IQF", corto: "Snow Storm IQF", carpeta: "03_snowstorm_iqf", etapa: 2, familia: "congelacion",
+    capas: [
+      { carpeta: "evaporadores", nombre: "Evaporadores y ventiladores", icono: "evaporador" },
+      { carpeta: "cinta", nombre: "Cinta transportadora", icono: "cinta" },
+      { carpeta: "estructura", nombre: "Estructura", icono: "estructura" },
+      { carpeta: "entrada_salida", nombre: "Mesas de entrada y salida", icono: "cinta" },
+      { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
+    ]
+  },
+  {
+    id: 4, nombre: "Túnel de congelación Snow Storm Bloque", corto: "Snow Storm Bloque", carpeta: "04_snowstorm_bloque", etapa: 2, familia: "congelacion",
+    capas: [
+      { carpeta: "evaporadores", nombre: "Evaporadores y ventiladores", icono: "evaporador" },
+      { carpeta: "cinta", nombre: "Cinta transportadora", icono: "cinta" },
+      { carpeta: "estructura", nombre: "Estructura", icono: "estructura" },
+      { carpeta: "entrada_salida", nombre: "Entrada y salida de producto", icono: "cinta" },
+      { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
+    ]
+  },
+  { id: 5, nombre: "Descongelador rápido", corto: "Descongelador", carpeta: "05_descongelador", etapa: 1 },
+  { id: 6, nombre: "Cocedero industrial", corto: "Cocedero", carpeta: "06_cocedero", etapa: 1 },
+  { id: 7, nombre: "Enfriador por ducha", corto: "Enfriador por ducha", carpeta: "07_enfriador_ducha", etapa: 1 }
 ];
 
 // Menú "Otras máquinas" de la cabecera: los modelos de la misma familia. Los
 // que coinciden con el nombre corto de una máquina de la lista la abren; el
 // resto sale como "Próximamente". Una máquina sin familia muestra todas.
 window.FAMILIAS = {
-  congelacion: ["Cyclone IQF", "Snow Storm", "Spiroblow"]
+  congelacion: ["Cyclone IQF", "Snow Storm IQF", "Snow Storm Bloque", "Spiroblow"]
 };
 
 // Pantalla de inicio del modo kiosco: ángulo (nº de foto) en el que se ve la
