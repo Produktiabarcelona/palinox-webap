@@ -1,6 +1,6 @@
 # Showroom de maquinaria · PALINOX
 
-Web estática (HTML + CSS + JavaScript, sin dependencias ni compilación) para enseñar la maquinaria de PALINOX: un visor 360° de cada máquina con **capas** (cerramiento en rayos X sobre el interior), menú de **otras máquinas** de la familia y la **distribución de planta** de la línea. Funciona como PWA: se puede instalar en el móvil o la tablet y abre sin conexión. Tiene **modo kiosco** para pantallas táctiles de feria.
+Web estática (HTML + CSS + JavaScript, sin dependencias ni compilación) para enseñar la maquinaria de PALINOX: un visor 360° de cada máquina con **capas** (cerramiento en rayos X sobre el interior), menú de **otras máquinas** de la familia y, abajo, los **tres túneles de congelación** (Cyclone IQF, Spiroblow y Snow Storm) con su dibujo. Funciona como PWA: se puede instalar en el móvil o la tablet y abre sin conexión. Tiene **modo kiosco** para pantallas táctiles de feria.
 
 Es la misma base que el visor de PROMMEK, adaptada al diseño oscuro del mockup de Palinox.
 
@@ -23,10 +23,10 @@ En Windows también sirve hacer doble clic en `iniciar.bat` (abre el navegador y
 index.html              página única
 css/estilos.css         estilos (tema oscuro, acento azul)
 js/
-  maquinas.js           máquinas, capas, etapas de la planta y familias ("Otras máquinas")
+  maquinas.js           máquinas, capas, túneles del menú de abajo y familias ("Otras máquinas")
   fotos-web.js          nº de fotos, versión y encuadre de cada máquina y capa (lo genera el script)
   info-maquinas.js      fichas de "Detalles de máquina"
-  visor360.js           visor 360° con capas · planta.js (distribución de planta) · app.js
+  visor360.js           visor 360° con capas · planta.js (menú de túneles de abajo) · app.js
   sin-conexion.js       botón "Descargar para usar sin conexión"
 assets/
   maquinas/<máquina>/<capa>/web/   fotos optimizadas en WebP (grande/ y movil/)
@@ -62,7 +62,7 @@ Los renders originales (PNG) **no se suben a GitHub**: la web solo usa las copia
    python herramientas/optimizar_fotos.py
    ```
    Solo reconvierte las máquinas cuyas fotos hayan cambiado y actualiza `js/fotos-web.js`. Todas las capas de una máquina usan el mismo recorte, así siguen encajando.
-3. Si es una máquina nueva, añádela en `js/maquinas.js` (nombre, carpeta, etapa de la planta y, si las tiene, capas).
+3. Si es una máquina nueva, añádela en `js/maquinas.js` (nombre, carpeta, su túnel del menú de abajo si es uno y, si las tiene, capas).
 4. Sube la versión en `js/version.js` si has cambiado html, css o js, para que los aparatos descarguen la versión nueva. La versión cargada se ve abajo en la lista de máquinas; si un aparato se queda con una vieja, ábrelo con `?reset` (p. ej. `…/?kiosco&reset`).
 
    Calidad de las fotos: por defecto, ligeras en móviles y Android y grandes en el resto. Se fuerza con `?alta` o `?baja` (p. ej. `…/?kiosco&alta`).

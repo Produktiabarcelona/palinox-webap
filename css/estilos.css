@@ -738,7 +738,7 @@ input[type="range"]::-moz-range-thumb {
 input[type="range"]:focus-visible { outline: none; }
 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgba(var(--acento-rgb), 0.45); }
 
-/* ---------- distribución de planta ---------- */
+/* ---------- túneles de congelación (menú de abajo, js/planta.js) ---------- */
 
 .planta__titulo {
   margin: 0 0 8px;

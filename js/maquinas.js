@@ -4,7 +4,7 @@
 //   nombre   → texto de la lista y de la cabecera
 //   corto    → nombre corto (menú "Otras máquinas")
 //   carpeta  → carpeta dentro de assets/maquinas/ con sus fotos
-//   etapa    → en qué parte de la "Distribución de planta" está (ver ETAPAS)
+//   tunel    → (opcional) en qué túnel del menú de abajo sale (ver TUNELES)
 //   familia  → (opcional) qué modelos salen en el menú "Otras máquinas" (ver FAMILIAS)
 //   capas    → (opcional) renders superpuestos con la misma cámara, cada uno en
 //              una subcarpeta (assets/maquinas/<carpeta>/<capa>/). Se dibujan en
@@ -20,25 +20,28 @@
 //      (o, si tiene capas, en assets/maquinas/<carpeta>/<capa>/).
 //   2. Ejecuta:  python herramientas/optimizar_fotos.py
 //      (crea las versiones WebP para ordenador y móvil y actualiza js/fotos-web.js)
-//   3. Pon aquí su nombre, su carpeta y su etapa.
+//   3. Pon aquí su nombre, su carpeta y, si es un túnel, su tunel.
 
-window.ETAPAS = [
-  { id: 1, nombre: "Entrada y preparación" },
-  { id: 2, nombre: "Túnel de congelación" },
-  { id: 3, nombre: "Salida y empaquetado" }
+// Menú de abajo: los tres túneles de congelación de Palinox, cada uno con su
+// dibujo (js/planta.js). Al tocar uno se abre su primera máquina con fotos y se
+// ilumina el de la máquina que se ve (las dos Snow Storm comparten el suyo).
+window.TUNELES = [
+  { id: 1, nombre: "Cyclone IQF", dibujo: "cyclone" },
+  { id: 2, nombre: "Spiroblow", dibujo: "spiroblow" },
+  { id: 3, nombre: "Snow Storm", dibujo: "snowstorm" }
 ];
 
 window.MAQUINAS = [
-  { id: 1, nombre: "Túnel de congelación Cyclone IQF", corto: "Cyclone IQF", carpeta: "01_cyclone_iqf", etapa: 2, familia: "congelacion" },
+  { id: 1, nombre: "Túnel de congelación Cyclone IQF", corto: "Cyclone IQF", carpeta: "01_cyclone_iqf", tunel: 1, familia: "congelacion" },
   {
-    id: 2, nombre: "Túnel en espiral Spiroblow", corto: "Spiroblow", carpeta: "02_spiroblow", etapa: 2, familia: "congelacion",
+    id: 2, nombre: "Túnel en espiral Spiroblow", corto: "Spiroblow", carpeta: "02_spiroblow", tunel: 2, familia: "congelacion",
     capas: [
       { carpeta: "interior", nombre: "Espiral y evaporadores", icono: "espiral" },
       { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
     ]
   },
   {
-    id: 3, nombre: "Túnel de congelación Snow Storm IQF", corto: "Snow Storm IQF", carpeta: "03_snowstorm_iqf", etapa: 2, familia: "congelacion",
+    id: 3, nombre: "Túnel de congelación Snow Storm IQF", corto: "Snow Storm IQF", carpeta: "03_snowstorm_iqf", tunel: 3, familia: "congelacion",
     capas: [
       { carpeta: "evaporadores", nombre: "Evaporadores y ventiladores", icono: "evaporador" },
       { carpeta: "cinta", nombre: "Cinta transportadora", icono: "cinta" },
@@ -48,7 +51,7 @@ window.MAQUINAS = [
     ]
   },
   {
-    id: 4, nombre: "Túnel de congelación Snow Storm Bloque", corto: "Snow Storm Bloque", carpeta: "04_snowstorm_bloque", etapa: 2, familia: "congelacion",
+    id: 4, nombre: "Túnel de congelación Snow Storm Bloque", corto: "Snow Storm Bloque", carpeta: "04_snowstorm_bloque", tunel: 3, familia: "congelacion",
     capas: [
       { carpeta: "evaporadores", nombre: "Evaporadores y ventiladores", icono: "evaporador" },
       { carpeta: "cinta", nombre: "Cinta transportadora", icono: "cinta" },
@@ -57,9 +60,9 @@ window.MAQUINAS = [
       { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
     ]
   },
-  { id: 5, nombre: "Descongelador rápido", corto: "Descongelador", carpeta: "05_descongelador", etapa: 1 },
-  { id: 6, nombre: "Cocedero industrial", corto: "Cocedero", carpeta: "06_cocedero", etapa: 1 },
-  { id: 7, nombre: "Enfriador por ducha", corto: "Enfriador por ducha", carpeta: "07_enfriador_ducha", etapa: 1 }
+  { id: 5, nombre: "Descongelador rápido", corto: "Descongelador", carpeta: "05_descongelador" },
+  { id: 6, nombre: "Cocedero industrial", corto: "Cocedero", carpeta: "06_cocedero" },
+  { id: 7, nombre: "Enfriador por ducha", corto: "Enfriador por ducha", carpeta: "07_enfriador_ducha" }
 ];
 
 // Menú "Otras máquinas" de la cabecera: los modelos de la misma familia. Los

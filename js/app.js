@@ -1,5 +1,5 @@
 // Une la lista de máquinas, el menú "Otras máquinas", el panel de capas, la
-// distribución de planta y el visor 360.
+// menú de túneles de abajo y el visor 360.
 
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -218,8 +218,8 @@
       li.querySelector("button").classList.toggle("maquina--activa", activa);
       li.querySelector("button").setAttribute("aria-current", activa ? "true" : "false");
     }
-    planta.setEtapa(maquina.etapa);
-    centrarEnPlanta(maquina.etapa);
+    planta.setActivo(maquina.tunel);
+    centrarEnPlanta(maquina.tunel);
 
     setAutorotar(false);
     tocado = false;
@@ -356,24 +356,24 @@
     if (menuAbierto() && !ev.target.closest("#selector")) cerrarMenu();
   });
 
-  // ---------- distribución de planta ----------
+  // ---------- túneles (menú de abajo) ----------
 
   const planta = new Planta({
     contenedor: $("planta-etapas"),
-    etapas: window.ETAPAS,
+    tuneles: window.TUNELES,
     maquinas,
-    onSeleccion: (id, etapa) => {
-      // Si la máquina que se ve ya es de esa etapa, se queda.
-      if (maquinaActual && maquinaActual.etapa === etapa) return;
+    onSeleccion: (id, tunel) => {
+      // Si la máquina que se ve ya es de ese túnel (p. ej. la otra Snow Storm), se queda.
+      if (maquinaActual && maquinaActual.tunel === tunel) return;
       seleccionar(id);
     }
   });
 
-  // En el móvil la planta se desplaza de lado: se centra en la etapa elegida.
-  function centrarEnPlanta(etapa) {
+  // En el móvil el menú de túneles se desplaza de lado: se centra en el elegido.
+  function centrarEnPlanta(tunel) {
     const contenedor = $("planta-etapas");
     if (contenedor.scrollWidth <= contenedor.clientWidth) return;
-    const x = planta.centroDe(etapa);
+    const x = planta.centroDe(tunel);
     if (x === null) return;
     contenedor.scrollTo({ left: x - contenedor.clientWidth / 2, behavior: "smooth" });
   }
