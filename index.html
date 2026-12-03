@@ -80,10 +80,6 @@
     <!-- Visor 360 -->
     <main class="visor">
       <header class="visor__cabecera">
-        <button class="btn-circulo" id="btn-maquina-anterior" type="button" aria-label="Máquina anterior" title="Máquina anterior">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-        </button>
-
         <!-- Título con el menú "Otras máquinas" -->
         <div class="selector" id="selector">
           <button class="selector__boton" id="btn-selector" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu-maquinas">
@@ -95,10 +91,6 @@
             <ul class="selector__lista" id="lista-modelos"></ul>
           </div>
         </div>
-
-        <button class="btn-circulo" id="btn-maquina-siguiente" type="button" aria-label="Máquina siguiente" title="Máquina siguiente">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-        </button>
 
         <div class="visor__acciones">
           <button class="btn-pildora btn-info" id="btn-info" type="button" aria-haspopup="dialog" aria-controls="ficha" hidden>
@@ -128,18 +120,51 @@
         <canvas class="escenario__lienzo" id="lienzo"></canvas>
         <canvas class="escenario__salida" id="lienzo-salida" aria-hidden="true"></canvas>
 
-        <!-- Panel de capas: solo en máquinas con varias capas (js/maquinas.js) -->
+        <!-- Puntos de interés: botones numerados que siguen a la máquina al girar (js/puntos.js) -->
+        <div class="puntos" id="puntos" hidden></div>
+
+        <!-- "Ver por dentro": un botón por capa (js/maquinas.js) y el de los puntos de interés (js/puntos.js) -->
         <section class="capas" id="panel-capas" aria-labelledby="capas-titulo" hidden>
-          <button class="capas__cabecera" id="btn-plegar-capas" type="button" aria-expanded="true" aria-controls="capas-cuerpo">
-            <h2 class="capas__titulo" id="capas-titulo">Capas</h2>
-            <svg class="capas__plegar" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
-          </button>
+          <div class="capas__cabecera">
+            <h2 class="capas__titulo" id="capas-titulo">Ver por dentro</h2>
+          </div>
           <div class="capas__cuerpo" id="capas-cuerpo">
-            <label class="capas__activar">
-              <span>Activar capas</span>
-              <input class="interruptor" type="checkbox" role="switch" id="activar-capas">
+            <div id="bloque-capas">
+              <label class="capas__activar">
+                <span>Activar capas</span>
+                <input class="interruptor" type="checkbox" role="switch" id="activar-capas">
+              </label>
+              <ul class="capas__lista" id="lista-capas"></ul>
+            </div>
+            <label class="capas__activar capas__puntos" id="fila-puntos">
+              <span class="capas__puntos-texto">
+                <svg class="capa__icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></svg>
+                Puntos de interés
+              </span>
+              <input class="interruptor" type="checkbox" role="switch" id="activar-puntos" checked>
             </label>
-            <ul class="capas__lista" id="lista-capas"></ul>
+          </div>
+        </section>
+
+        <!-- Panel del punto de interés: vídeo y explicación (se abre tocando un punto) -->
+        <section class="punto-panel" id="punto-panel" aria-labelledby="punto-titulo" hidden>
+          <header class="punto-panel__cabecera">
+            <span class="punto-panel__numero" id="punto-numero" aria-hidden="true"></span>
+            <h2 class="punto-panel__titulo" id="punto-titulo"></h2>
+            <button class="btn-circulo punto-panel__cerrar" id="punto-cerrar" type="button" aria-label="Cerrar">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+          </header>
+          <div class="punto-panel__cuerpo" id="punto-cuerpo">
+            <div class="punto-panel__video" id="punto-video-caja">
+              <video id="punto-video" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-label="Vídeo del punto de interés"></video>
+            </div>
+            <div class="punto-panel__productos" id="punto-productos" aria-label="Producto"></div>
+            <p class="punto-panel__texto" id="punto-texto"></p>
+            <button class="btn-pildora punto-panel__detalles" id="punto-detalles" type="button" aria-haspopup="dialog" aria-controls="ficha" hidden>
+              <svg class="btn-pildora__icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></svg>
+              <span>Detalles de máquina</span>
+            </button>
           </div>
         </section>
 
@@ -169,9 +194,12 @@
       </div>
     </main>
 
-    <!-- Menú de abajo: los tres túneles de congelación (js/planta.js) -->
+    <!-- Menú de abajo: pestañas de los túneles de congelación y las máquinas del que se ve (js/planta.js) -->
     <section class="planta" aria-labelledby="planta-titulo">
-      <h2 class="planta__titulo" id="planta-titulo">Túneles de congelación</h2>
+      <div class="planta__cabecera">
+        <h2 class="planta__titulo" id="planta-titulo">Túneles de congelación</h2>
+        <div class="planta__tuneles" id="planta-tuneles"></div>
+      </div>
       <div class="planta__etapas" id="planta-etapas"></div>
     </section>
 
@@ -199,6 +227,8 @@
   <script src="js/fotos-web.js"></script>
   <script src="js/maquinas.js"></script>
   <script src="js/info-maquinas.js"></script>
+  <script src="js/puntos.js"></script>
+  <script src="js/puntos-posiciones.js"></script>
   <script src="js/visor360.js"></script>
   <script src="js/planta.js"></script>
   <script src="js/app.js"></script>

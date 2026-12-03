@@ -28,3 +28,6 @@ __pycache__/
 
 # Ejecutables: no son parte de la web
 *.exe
+
+# Comprobaciones de los puntos de interés (herramientas/puntos/puntos.py y rejilla.py)
+herramientas/puntos/comprobacion/

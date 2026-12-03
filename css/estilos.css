@@ -301,6 +301,7 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .selector__menu--abriendo { animation: menu-abre 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes menu-abre { from { opacity: 0; transform: translate(-50%, -6px); } }
+@keyframes menu-abre-movil { from { opacity: 0; transform: translateY(-6px); } }
 .selector__titulo { margin: 0 4px 8px; font-size: 13px; color: var(--texto-2); }
 .selector__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 
@@ -357,10 +358,11 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   width: 17px; height: 17px;
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-.btn-autorotar { border-color: rgba(91, 160, 230, 0.3); background: rgba(36, 80, 130, 0.35); color: #b9d3ee; }
-.btn-autorotar .btn-pildora__icono { display: none; }
-.btn-autorotar[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: #fff; }
-.btn-autorotar[aria-pressed="true"]:hover { background: #4a97e3; color: #fff; }
+/* Auto-rotar, discreto: como los demás botones; girando, solo el icono se pone azul.
+   El azul fuerte queda para "Ver por dentro". */
+.btn-autorotar .btn-pildora__icono { width: 15px; height: 15px; }
+.btn-autorotar[aria-pressed="true"] { color: var(--texto); border-color: rgba(var(--acento-rgb), 0.35); }
+.btn-autorotar[aria-pressed="true"] .btn-pildora__icono { color: var(--acento-claro); }
 
 /* Pantalla completa: muestra "entrar" o "salir" según el estado. */
 .btn-pantalla__salir { display: none; }
@@ -388,7 +390,9 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 .btn-circulo:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); border-color: #3a434c; }
 .btn-circulo:active:not(:disabled) { transform: scale(0.95); }
 .btn-circulo:disabled { opacity: 0.4; cursor: default; }
-.btn-circulo--grande { width: 46px; height: 46px; background: rgba(12, 16, 20, 0.75); }
+/* Flechas de girar: discretas, que no compitan con la máquina. */
+.btn-circulo--grande { width: 40px; height: 40px; background: rgba(12, 16, 20, 0.4); border-color: rgba(255, 255, 255, 0.08); box-shadow: none; }
+.btn-circulo--grande svg { stroke: var(--texto-2); }
 .btn-cuadro { border-radius: 8px; }
 
 /* ---------- escenario ---------- */
@@ -402,6 +406,8 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   border-radius: var(--radio);
   background: var(--fondo-escenario);
   overflow: hidden;
+  /* La onda de la transición sobresale: que nada (p. ej. enfocar un botón) pueda desplazar el visor de lado. */
+  overflow: clip;
 }
 
 .escenario__lienzo {
@@ -537,86 +543,112 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .escenario__vacio, .escenario__carga { z-index: 2; }
 
-/* ---------- panel de capas ---------- */
+/* ---------- "Ver por dentro" (panel de capas) ---------- */
+/* Una barra centrada sobre el control de giro: cada capa es un botón que se
+   enciende de un toque (sin interruptor previo). Encendido = azul. */
 
 .capas {
   position: absolute;
-  top: 14px;
-  left: 14px;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--solape) - 2px);
   z-index: 3;
-  width: 210px;
-  border: 1px solid #1f262d;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  margin: 0 auto;
+  padding: 5px;
+  border: 1px solid rgba(var(--acento-rgb), 0.45);
+  border-radius: 999px;
   background: var(--fondo-panel);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   animation: capas-entra 0.3s ease both;
 }
-@keyframes capas-entra { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes capas-entra { from { opacity: 0; transform: translateY(6px); } }
 
+/* La cabecera queda como etiqueta ("Ver por dentro"); ya no se pliega. */
 .capas__cabecera {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 12px 12px 10px 14px;
+  gap: 7px;
+  padding: 0 10px 0 12px;
   border: 0;
-  border-bottom: 1px solid #1f262d;
   background: transparent;
-  cursor: pointer;
-  text-align: left;
+  pointer-events: none;
+}
+.capas__cabecera::before {
+  content: "";
+  width: 16px; height: 16px;
+  background: var(--acento-claro);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .capas__titulo {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
+  white-space: nowrap;
   color: var(--texto);
 }
-.capas__plegar {
-  width: 16px; height: 16px;
-  fill: none; stroke: var(--texto-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-  transition: transform 0.2s;
+
+.capas__cuerpo, #bloque-capas:not([hidden]) { display: flex; align-items: center; gap: 6px; }
+/* Si no caben todos los botones (pantallas estrechas), se desplazan de lado; una
+   sombra a la derecha avisa de que hay más (js/app.js pone capas__cuerpo--mas). */
+.capas__cuerpo { min-width: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.capas__cuerpo::-webkit-scrollbar { display: none; }
+.capas__cuerpo--mas {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
-.capas--plegado .capas__cabecera { border-bottom-color: transparent; }
-.capas--plegado .capas__plegar { transform: rotate(180deg); }
-.capas--plegado .capas__cuerpo { display: none; }
+#bloque-capas, .capas__lista li, .capas__puntos { flex: none; }
+/* El interruptor "Activar capas" ya no se ve (sigue para la tecla C). */
+#bloque-capas > .capas__activar { display: none; }
 
-.capas__cuerpo { padding: 8px 12px 10px 14px; }
+.capas__lista { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; }
 
-.capas__activar {
+/* Cada capa, un botón. La casilla sigue dentro (para el teclado y los lectores de pantalla). */
+.capa, .capas__puntos {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 4px 0 8px;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.capas__lista { list-style: none; margin: 0; padding: 0; }
-.capa {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 0;
+  gap: 7px;
+  padding: 7px 14px 7px 11px;
+  border: 1px solid var(--linea-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--texto);
   font-size: 13.5px;
-  color: var(--texto-2);
+  white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s, opacity 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.capas--activas .capa { color: var(--texto); }
-.capas:not(.capas--activas) .capa { opacity: 0.55; cursor: default; }
+.capa:hover, .capas__puntos:hover { background: rgba(255, 255, 255, 0.09); }
+/* Encendida: azul suave (no macizo), para que la vista no se vaya a lo que ya se ve. */
+.capa--on, .capa--on:hover, .capas__puntos:has(.interruptor:checked) {
+  border-color: var(--acento);
+  background: rgba(var(--acento-rgb), 0.28);
+  color: #fff;
+}
+.capa:has(.casilla:focus-visible), .capas__puntos:has(.interruptor:focus-visible) { outline: 2px solid var(--acento-claro); outline-offset: 2px; }
+.capa .casilla, .capas__puntos .interruptor {
+  position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
 .capa__icono {
   flex: none;
   width: 16px; height: 16px;
   fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
-  opacity: 0.85;
 }
-.capa__nombre { flex: 1; min-width: 0; }
-.capa__carga { font-size: 11px; color: var(--acento-claro); font-variant-numeric: tabular-nums; }
+.capa__nombre { flex: none; }
+.capa__carga { font-size: 11px; color: inherit; opacity: 0.8; font-variant-numeric: tabular-nums; }
 
 /* Interruptor ("Activar capas") y casillas, con el estilo del mockup. */
 .interruptor {
@@ -674,6 +706,183 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .casilla:disabled { cursor: default; }
 
+/* "Puntos de interés": otro botón de la barra (solo, en las máquinas sin capas). */
+.capas__puntos--separado { margin-left: 4px; }
+.capas__puntos-texto { display: flex; align-items: center; gap: 7px; }
+
+/* ---------- puntos de interés (js/puntos.js) ---------- */
+
+/* Capa de los botones, encima de la máquina. Solo los botones reciben el dedo:
+   el resto deja arrastrar la máquina por debajo. */
+.puntos {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.puntos--listos { opacity: 1; }
+
+.punto {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 12px rgba(var(--brillo-rgb), 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.15s, color 0.15s;
+}
+/* Halo que late para que se vea que se puede tocar. */
+.punto::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 2px solid rgba(var(--brillo-rgb), 0.85);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: punto-late 2.4s ease-out infinite;
+}
+/* Zona de toque más grande que el círculo. */
+.punto::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+@keyframes punto-late {
+  0%       { transform: scale(1); opacity: 0.9; }
+  70%, 100% { transform: scale(1.9); opacity: 0; }
+}
+.punto:hover { transform: scale(1.12); }
+.punto--activo { background: #fff; color: var(--acento); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 0 5px rgba(var(--acento-rgb), 0.45); }
+.punto--activo::before { animation: none; opacity: 0; }
+.punto--oculto { opacity: 0; transform: scale(0.4); pointer-events: none; }
+.punto--oculto::after { display: none; }
+
+/* Panel del punto: a la derecha del visor (en el móvil, abajo; ver más abajo). */
+.punto-panel {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: calc(100% - 28px);
+  max-height: calc(100% - 14px - var(--solape));
+  border: 1px solid #1f262d;
+  border-radius: 12px;
+  background: var(--fondo-panel);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+.punto-panel__cabecera {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 12px 12px 16px;
+}
+.punto-panel__numero {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--acento);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.punto-panel__titulo {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--texto);
+}
+.punto-panel__cerrar { width: 32px; height: 32px; margin: -3px -2px 0 0; }
+.punto-panel__cerrar svg { width: 16px; height: 16px; }
+
+.punto-panel__cuerpo {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 16px;
+}
+.punto-panel__video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #05080b;
+  overflow: hidden;
+}
+.punto-panel__video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Mientras carga: círculo girando detrás del vídeo. */
+.punto-panel__video--cargando::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border: 3px solid var(--linea-2);
+  border-top-color: var(--acento);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.punto-panel__video--cargando video { opacity: 0.35; }
+
+.punto-panel__productos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.producto {
+  padding: 5px 11px;
+  border: 1px solid var(--linea-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--texto-2);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.producto:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); color: var(--texto); }
+.producto[aria-pressed="true"] { border-color: var(--acento); background: var(--acento); color: #fff; }
+.producto:disabled { cursor: default; }
+
+.punto-panel__texto { margin: 12px 0 0; color: #c3cad3; font-size: 14px; line-height: 1.55; }
+.punto-panel__detalles { margin-top: 14px; }
+
+.punto-panel--abriendo { animation: punto-panel-entra 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.punto-panel--cambio .punto-panel__cabecera,
+.punto-panel--cambio .punto-panel__cuerpo { animation: punto-panel-cambio 0.25s ease both; }
+.punto-panel--cerrando { animation: punto-panel-sale 0.2s ease-in both; pointer-events: none; }
+@keyframes punto-panel-entra { from { opacity: 0; transform: translateX(18px); } }
+@keyframes punto-panel-cambio { from { opacity: 0.2; } }
+@keyframes punto-panel-sale { to { opacity: 0; transform: translateX(14px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .punto::before { animation: none; opacity: 0; }
+  .punto-panel--abriendo, .punto-panel--cambio .punto-panel__cabecera,
+  .punto-panel--cambio .punto-panel__cuerpo, .punto-panel--cerrando { animation: none; }
+}
+
 /* ---------- controles de giro ---------- */
 
 /* El control de giro flota sobre la parte baja del visor. Solo los botones y
@@ -708,8 +917,8 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 
 .controles__grados {
-  font-size: 13px;
-  color: var(--texto-2);
+  font-size: 12px;
+  color: var(--texto-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -724,48 +933,113 @@ input[type="range"] {
   cursor: pointer;
 }
 input[type="range"]:disabled { cursor: default; opacity: 0.5; }
+/* Barra de giro discreta: fina, gris y con un botón pequeño sin brillo. */
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 3px;
+  height: 2px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--acento) var(--progreso), #5a6168 var(--progreso));
+  background: linear-gradient(to right, #7d8b99 var(--progreso), #3c444c var(--progreso));
 }
-input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: #5a6168; }
-input[type="range"]::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--acento); }
+input[type="range"]::-moz-range-track { height: 2px; border-radius: 2px; background: #3c444c; }
+input[type="range"]::-moz-range-progress { height: 2px; border-radius: 2px; background: #7d8b99; }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 18px; height: 18px;
-  margin-top: -7.5px;
-  border: 3px solid #d8e6f4;
+  width: 14px; height: 14px;
+  margin-top: -6px;
+  border: 2px solid #aebccb;
   border-radius: 50%;
-  background: var(--acento);
-  box-shadow: 0 0 0 4px rgba(var(--acento-rgb), 0.25), 0 0 12px rgba(var(--brillo-rgb), 0.55);
+  background: #26303a;
+  box-shadow: none;
 }
 input[type="range"]::-moz-range-thumb {
-  width: 12px; height: 12px;
-  border: 3px solid #d8e6f4;
+  width: 10px; height: 10px;
+  border: 2px solid #aebccb;
   border-radius: 50%;
-  background: var(--acento);
-  box-shadow: 0 0 0 4px rgba(var(--acento-rgb), 0.25), 0 0 12px rgba(var(--brillo-rgb), 0.55);
+  background: #26303a;
+  box-shadow: none;
 }
 input[type="range"]:focus-visible { outline: none; }
 input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px rgba(var(--acento-rgb), 0.45); }
 
 /* ---------- túneles de congelación (menú de abajo, js/planta.js) ---------- */
 
-.planta__titulo {
+/* Título y pestañas de los túneles; debajo, las máquinas del túnel que se ve. */
+.planta__cabecera {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin: 0 0 8px;
+  min-width: 0;
+}
+.planta__titulo {
+  margin: 0;
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--texto-2);
+  white-space: nowrap;
+}
+.planta__tuneles {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.planta__tuneles::-webkit-scrollbar { display: none; }
+.planta__pestana {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--linea-2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--texto-2);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.planta__pestana:hover { border-color: rgba(var(--brillo-rgb), 0.35); color: var(--texto); }
+.planta__pestana--activa, .planta__pestana--activa:hover {
+  border-color: var(--acento);
+  background: rgba(var(--acento-rgb), 0.18);
+  color: var(--texto);
 }
 
+/* Tantas columnas como máquinas tenga el túnel (js/planta.js pone --columnas). */
 .planta__etapas {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columnas, 3), minmax(0, 1fr));
   gap: 10px;
   height: clamp(118px, 19vh, 200px);
+}
+/* Un solo modelo (Spiroblow): una tarjeta, centrada. */
+.planta__etapas--una { grid-template-columns: minmax(0, 560px); justify-content: center; }
+/* Línea (Cyclone): las piezas en orden, unidas por el suelo y con una flecha en el sentido del producto. */
+.planta__etapas--linea { gap: 14px; }
+.planta__etapas--linea .etapa { padding: 6px 4px 8px; }
+.planta__etapas--linea .etapa:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 42%;
+  right: -11px;
+  width: 7px;
+  height: 7px;
+  border-top: 1.5px solid #4f7393;
+  border-right: 1.5px solid #4f7393;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.planta__etapas--linea .etapa__pie { gap: 6px; font-size: 11.5px; letter-spacing: 0.02em; }
+.planta__etapas--linea .etapa__numero { width: 20px; height: 20px; font-size: 11px; }
+.etapa__suelo {
+  stroke: #4f7393;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  opacity: 0.45;
+  vector-effect: non-scaling-stroke;
 }
 
 .etapa {
@@ -1211,6 +1485,19 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   overscroll-behavior: none;
 }
 .kiosco .escenario__lienzo { touch-action: none; }
+/* Pestañas de los túneles más grandes, para tocarlas con el dedo. */
+.kiosco .planta__pestana { padding: 8px 18px; font-size: 13px; }
+.kiosco .btn-circulo--grande { width: 48px; height: 48px; }
+.kiosco .capa, .kiosco .capas__puntos { padding: 11px 18px 11px 14px; font-size: 15px; }
+.kiosco .capas__titulo { font-size: 13px; }
+/* Puntos de interés y su panel, a tamaño de dedo y de lectura de pie. */
+.kiosco .punto { width: 42px; height: 42px; margin: -21px 0 0 -21px; font-size: 17px; border-width: 3px; }
+.kiosco .punto-panel { width: 440px; }
+.kiosco .punto-panel__titulo { font-size: 16px; }
+.kiosco .punto-panel__numero { width: 32px; height: 32px; font-size: 15px; }
+.kiosco .punto-panel__cerrar { width: 42px; height: 42px; }
+.kiosco .punto-panel__texto { font-size: 16.5px; }
+.kiosco .producto { padding: 9px 16px; font-size: 14.5px; }
 
 /* ---------- pantallas medianas (portátil pequeño, iPad en horizontal) ---------- */
 
@@ -1250,9 +1537,23 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
-    grid-template-columns: repeat(3, minmax(240px, 1fr));
+    grid-template-columns: repeat(var(--columnas, 3), minmax(160px, 1fr));
     height: 150px;
   }
+  .planta__etapas--una { grid-template-columns: minmax(0, 1fr); }
+  .planta__etapas--linea { grid-template-columns: repeat(var(--columnas, 3), minmax(158px, 1fr)); }
+  /* Sin sitio para el título: quedan las pestañas (el título sigue para los lectores de pantalla). */
+  .planta__titulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  /* Las tres pestañas ocupan el ancho y caben sin cortarse. */
+  .planta__tuneles { flex: 1; }
+  .planta__pestana { flex: 1 1 auto; padding: 5px 6px; letter-spacing: 0.02em; white-space: nowrap; }
   .etapa__pie { gap: 8px; font-size: 11.5px; letter-spacing: 0.02em; }
   .etapa__numero { width: 22px; height: 22px; font-size: 11px; }
   .lateral {
@@ -1267,14 +1568,45 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .visor__titulo { font-size: 15.5px; }
   .selector__boton { padding: 6px 6px; }
   .btn-circulo { width: 38px; height: 38px; }
-  .btn-circulo--grande { width: 46px; height: 46px; }
+  .btn-circulo--grande { width: 40px; height: 40px; }
   .btn-pildora { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; }
   .btn-pildora__texto { display: none; }
   .btn-autorotar .btn-pildora__icono { display: block; }
   .visor__acciones { gap: 6px; }
 
   .escenario { flex: none; height: calc(clamp(240px, 70vw, 56vh) + var(--solape)); margin: 8px 0 0; }
-  .capas { top: 10px; left: 10px; width: 190px; }
+  /* "Ver por dentro" arriba del visor (ahí sobra sitio sobre la máquina): etiqueta y, debajo, los botones. */
+  .capas {
+    top: 8px; bottom: auto; left: 8px; right: 8px;
+    flex-direction: column; align-items: stretch; gap: 5px;
+    width: auto; max-width: none; padding: 6px 6px 6px; border-radius: 14px;
+  }
+  .capas__cabecera { padding: 1px 4px 0; }
+  .capas__titulo { font-size: 11px; }
+  .capa, .capas__puntos { padding: 6px 11px 6px 9px; font-size: 13px; }
+
+  /* El panel del punto sube desde abajo de la pantalla, a todo el ancho. */
+  .punto-panel {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    width: auto;
+    max-width: none;
+    max-height: 64dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    background: rgba(9, 13, 18, 0.96);
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
+  }
+  .punto-panel__cabecera { padding: 14px 14px 12px 16px; }
+  .punto-panel__cerrar { width: 38px; height: 38px; }
+  .punto-panel__video { max-width: 520px; margin: 0 auto; }
+  .punto-panel--abriendo { animation-name: punto-panel-sube; }
+  .punto-panel--cerrando { animation-name: punto-panel-baja; }
 
   .lista-maquinas { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
   .lateral__pie { margin-top: 10px; }
@@ -1285,20 +1617,34 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .lista-maquinas { grid-template-columns: repeat(3, 1fr); }
 }
 
-/* Móvil: el título debajo de la fila de botones para que quepa entero. */
+/* Móvil: el título y los botones en una sola fila; si el nombre no cabe, pasa a dos líneas. */
 @media (max-width: 600px) {
-  .visor__cabecera { flex-wrap: wrap; }
-  .selector { order: 5; flex-basis: 100%; }
-  .selector__boton { width: 100%; justify-content: center; }
-  .selector__menu { left: 50%; }
-  #btn-maquina-siguiente { order: 2; }
-  .visor__acciones { order: 3; }
+  .selector { flex: 1 1 auto; }
+  .selector__boton { padding: 4px 6px; text-align: left; }
+  .visor__titulo { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+  .selector__menu { left: 0; transform: none; }
+  .selector__menu--abriendo { animation-name: menu-abre-movil; }
   .controles__grupo { width: 100%; justify-content: center; gap: 14px; padding: 0; }
   .controles__deslizador { width: 100%; max-width: 240px; }
 }
 
+@keyframes punto-panel-sube { from { opacity: 0; transform: translateY(40px); } }
+@keyframes punto-panel-baja { to { opacity: 0; transform: translateY(40px); } }
+
 /* Móvil en horizontal: el visor ocupa casi toda la pantalla y sin logo. */
 @media (max-height: 520px) and (orientation: landscape) {
+  /* Panel del punto: a la derecha y de arriba abajo (abajo no hay sitio). */
+  .punto-panel {
+    top: 0;
+    left: auto;
+    width: min(380px, 50vw);
+    max-height: none;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
+  .punto-panel__video { max-width: none; }
+  .punto-panel--abriendo { animation-name: punto-panel-entra; }
+  .punto-panel--cerrando { animation-name: punto-panel-sale; }
   .marca { display: none; }
   .visor { padding-top: calc(6px + env(safe-area-inset-top)); }
   .escenario { height: calc(100dvh - 120px + var(--solape)); min-height: 180px; }

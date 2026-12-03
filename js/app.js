@@ -1,5 +1,5 @@
-// Une la lista de máquinas, el menú "Otras máquinas", el panel de capas, la
-// menú de túneles de abajo y el visor 360.
+// Une la lista de máquinas, el menú "Otras máquinas", el panel de capas, el
+// menú de túneles de abajo, los puntos de interés y el visor 360.
 
 (function () {
   const $ = (id) => document.getElementById(id);
@@ -10,6 +10,18 @@
   let maquinaActual = null;
   let tocado = false; // el visitante ya ha movido algo en esta máquina: no girar solo
   let esperaCarga = 0;
+
+  // Puntos de interés de cada máquina (js/puntos.js), con su posición en cada
+  // foto (js/puntos-posiciones.js). Solo los que tienen posición y vídeo.
+  for (const maquina of maquinas) {
+    const posiciones = (window.PUNTOS_POSICIONES || {})[maquina.carpeta] || {};
+    maquina.puntos = ((window.PUNTOS || {})[maquina.carpeta] || [])
+      .filter((p) => posiciones[p.punto] && p.videos && p.videos.length)
+      .map((p) => ({ ...p, posiciones: posiciones[p.punto] }));
+  }
+  let puntosActivos = true;     // interruptor "Puntos de interés" (el mismo para todas las máquinas)
+  let puntosListos = false;     // la máquina ya está entera en su sitio: los puntos pueden salir
+  let puntoAbierto = -1;        // número (desde 0) del punto con el panel abierto
 
   // ---------- transición entre máquinas ----------
   // La máquina anterior se encoge y se desvanece, una onda azul se abre desde
@@ -59,7 +71,8 @@
       }
     },
     onProgresoCapa: pintarCargaCapa,
-    onInteraccion: pararGiro
+    onInteraccion: pararGiro,
+    onDibujo: colocarPuntos
   });
 
   // En pantalla táctil, mantener pulsado no abre el menú del navegador.
@@ -96,10 +109,11 @@
     }
   }
 
-  // ---------- capas ----------
-  // "Activar capas" apagado: la máquina tal cual (su capa principal).
-  // Encendido: se ven las capas marcadas; el cerramiento (envolvente) se vuelve
-  // translúcido, como en rayos X, para ver lo de dentro.
+  // ---------- capas ("Ver por dentro") ----------
+  // Cada capa es un botón que se enciende o se apaga de un toque. Al empezar
+  // solo se ve la capa principal (la máquina cerrada). En cuanto se ve una capa
+  // de dentro, el cerramiento (envolvente) se vuelve translúcido, como en rayos X.
+  // capasActivas = false quiere decir "solo la principal"; si no, se ve capasVisibles.
 
   const ALFA_RAYOS_X = 0.26;
   const ICONOS_CAPA = {
@@ -115,12 +129,20 @@
   function pintarPanelCapas() {
     const maquina = maquinaActual;
     const panel = $("panel-capas");
-    panel.hidden = !(maquina && maquina.conCapas);
+    const conPuntos = !!(maquina && maquina.puntos.length);
+    panel.hidden = !(maquina && (maquina.conCapas || conPuntos));
     if (panel.hidden) return ajustarInset();
+    // Una máquina sin capas pero con puntos: el panel solo lleva el interruptor de los puntos.
+    $("capas-titulo").textContent = maquina.conCapas ? "Ver por dentro" : "Vista";
+    $("bloque-capas").hidden = !maquina.conCapas;
+    $("fila-puntos").hidden = !conPuntos;
+    $("fila-puntos").classList.toggle("capas__puntos--separado", maquina.conCapas);
+    $("activar-puntos").checked = puntosActivos;
     $("activar-capas").checked = capasActivas;
     panel.classList.toggle("capas--activas", capasActivas);
     const lista = $("lista-capas");
     lista.replaceChildren();
+    if (!maquina.conCapas) return ajustarInset();
     // En el panel, la capa de arriba (la que se ve primero) va la primera.
     for (const capa of [...maquina.capas].reverse()) {
       if (!capa.fotos) continue;
@@ -135,16 +157,53 @@
         `</label>`;
       li.querySelector(".capa__nombre").textContent = capa.nombre;
       const casilla = li.querySelector("input");
-      casilla.checked = capasVisibles.has(capa.carpeta);
-      casilla.disabled = !capasActivas;
-      casilla.addEventListener("change", () => {
-        if (casilla.checked) capasVisibles.add(capa.carpeta);
-        else capasVisibles.delete(capa.carpeta);
-        aplicarCapas();
-      });
+      casilla.addEventListener("change", () => alternarCapa(capa.carpeta, casilla.checked));
       lista.append(li);
     }
+    pintarBotonesCapas();
+    marcarDesborde();
     ajustarInset();
+  }
+
+  // Si los botones no caben (móvil), se desplazan de lado y una sombra a la derecha avisa de que hay más.
+  function marcarDesborde() {
+    const cuerpo = $("capas-cuerpo");
+    cuerpo.classList.toggle("capas__cuerpo--mas", cuerpo.scrollLeft + cuerpo.clientWidth < cuerpo.scrollWidth - 2);
+  }
+  $("capas-cuerpo").addEventListener("scroll", marcarDesborde, { passive: true });
+  new ResizeObserver(marcarDesborde).observe($("capas-cuerpo"));
+
+  // Las capas que se ven ahora.
+  function capasEnVista() {
+    const maquina = maquinaActual;
+    if (!maquina || !maquina.principal) return new Set();
+    return capasActivas ? capasVisibles : new Set([maquina.principal.carpeta]);
+  }
+
+  function pintarBotonesCapas() {
+    const vista = capasEnVista();
+    for (const li of $("lista-capas").children) {
+      const encendida = vista.has(li.dataset.capa);
+      li.querySelector("input").checked = encendida;
+      li.querySelector(".capa").classList.toggle("capa--on", encendida);
+    }
+  }
+
+  // Un toque en una capa: se enciende o se apaga. Si no queda ninguna, vuelve la principal.
+  function alternarCapa(carpeta, ver) {
+    const maquina = maquinaActual;
+    if (!maquina || !maquina.principal) return;
+    tocado = true;
+    const vista = new Set(capasEnVista());
+    if (ver) vista.add(carpeta);
+    else vista.delete(carpeta);
+    if (!vista.size) vista.add(maquina.principal.carpeta);
+    capasVisibles = vista;
+    capasActivas = !(vista.size === 1 && vista.has(maquina.principal.carpeta));
+    $("activar-capas").checked = capasActivas;
+    $("panel-capas").classList.toggle("capas--activas", capasActivas);
+    pintarBotonesCapas();
+    aplicarCapas();
   }
 
   function aplicarCapas() {
@@ -170,7 +229,10 @@
     texto.textContent = `${Math.round((cargadas / total) * 100)}%`;
   }
 
+  // Todas las capas a la vez o solo la principal (tecla C).
   function setCapasActivas(activas) {
+    const maquina = maquinaActual;
+    if (activas && maquina && capasVisibles.size <= 1) capasVisibles = new Set(maquina.capas.filter((c) => c.fotos).map((c) => c.carpeta));
     capasActivas = activas;
     pintarPanelCapas();
     aplicarCapas();
@@ -183,23 +245,14 @@
     setCapasActivas(ev.target.checked);
   });
 
-  // El panel se puede plegar (en pantallas pequeñas empieza plegado).
-  function setPanelPlegado(plegado) {
-    $("panel-capas").classList.toggle("capas--plegado", plegado);
-    $("btn-plegar-capas").setAttribute("aria-expanded", String(!plegado));
-    ajustarInset();
-  }
-  $("btn-plegar-capas").addEventListener("click", () => {
-    setPanelPlegado(!$("panel-capas").classList.contains("capas--plegado"));
-  });
-  if (window.matchMedia("(max-width: 860px), (max-height: 520px)").matches) setPanelPlegado(true);
-
-  // En pantallas anchas la máquina se encuadra un poco a la derecha del panel de capas.
+  // En pantallas anchas, con un punto de interés abierto, la máquina se encuadra
+  // a la izquierda de su panel. ("Ver por dentro" va abajo y no la tapa.)
   function ajustarInset() {
-    const panel = $("panel-capas");
     const escenario = $("escenario");
-    if (panel.hidden || panel.classList.contains("capas--plegado") || escenario.clientWidth < 900) return visor.setInsetIzq(0);
-    visor.setInsetIzq((panel.offsetLeft + panel.offsetWidth) * 0.55);
+    if (escenario.clientWidth < 900) return visor.setInsets(0, 0);
+    const punto = $("punto-panel");
+    const der = puntoAbierto < 0 || punto.hidden ? 0 : (escenario.clientWidth - punto.offsetLeft) * 0.9;
+    visor.setInsets(0, der);
   }
   new ResizeObserver(ajustarInset).observe($("escenario"));
 
@@ -208,12 +261,13 @@
   function seleccionar(id, { actualizarUrl = true } = {}) {
     const maquina = maquinas.find((m) => m.id === id);
     if (!maquina || maquina === maquinaActual) return;
+    cerrarPunto({ animada: false });
     maquinaActual = maquina;
     cerrarMenu();
+    montarPuntos();
 
     $("titulo-maquina").textContent = maquina.nombre;
     $("btn-info").hidden = !infoDe(maquina);
-    pintarFlechasMaquina();
 
     for (const li of $("lista-maquinas").children) {
       if (!li.dataset.id) continue;   // título de grupo
@@ -221,8 +275,8 @@
       li.querySelector("button").classList.toggle("maquina--activa", activa);
       li.querySelector("button").setAttribute("aria-current", activa ? "true" : "false");
     }
-    planta.setActivo(maquina.tunel);
-    centrarEnPlanta(maquina.tunel);
+    planta.mostrar(maquina);
+    centrarEnPlanta(maquina.id);
 
     setAutorotar(false);
     tocado = false;
@@ -258,6 +312,7 @@
     }, ESPERA_BARRA_MS);
     visor.cargar(maquina).then((ok) => {
       if (maquinaActual !== maquina) return;
+      if (ok) mostrarPuntosAlEntrar(maquina);
       // Al cambiar de máquina empieza girando sola, cuando ya están todas las fotos.
       if (ok && !tocado && !enInicio()) setAutorotar(true);
       if (!ok) {
@@ -270,17 +325,11 @@
     });
   }
 
-  // Flechas de la cabecera: máquina anterior / siguiente.
+  // Máquina anterior / siguiente (con el teclado: flechas arriba y abajo).
   function irMaquina(paso) {
     if (!maquinaActual) return;
     const i = maquinas.indexOf(maquinaActual) + paso;
     if (i >= 0 && i < maquinas.length) seleccionar(maquinas[i].id);
-  }
-
-  function pintarFlechasMaquina() {
-    const i = maquinas.indexOf(maquinaActual);
-    $("btn-maquina-anterior").classList.toggle("oculto", i <= 0);
-    $("btn-maquina-siguiente").classList.toggle("oculto", i < 0 || i >= maquinas.length - 1);
   }
 
   // ---------- lista ----------
@@ -381,22 +430,20 @@
 
   // ---------- túneles (menú de abajo) ----------
 
+  // Pestañas de los túneles y, debajo, las máquinas del túnel que se ve.
   const planta = new Planta({
     contenedor: $("planta-etapas"),
+    pestanas: $("planta-tuneles"),
     tuneles: window.TUNELES,
     maquinas,
-    onSeleccion: (id, tunel) => {
-      // Si la máquina que se ve ya es de ese túnel (p. ej. la otra Snow Storm), se queda.
-      if (maquinaActual && maquinaActual.tunel === tunel) return;
-      seleccionar(id);
-    }
+    onSeleccion: (id) => seleccionar(id)
   });
 
-  // En el móvil el menú de túneles se desplaza de lado: se centra en el elegido.
-  function centrarEnPlanta(tunel) {
+  // Si las máquinas no caben (móvil, línea Cyclone), el menú se desplaza de lado: se centra en la que se ve.
+  function centrarEnPlanta(id) {
     const contenedor = $("planta-etapas");
     if (contenedor.scrollWidth <= contenedor.clientWidth) return;
-    const x = planta.centroDe(tunel);
+    const x = planta.centroDe(id);
     if (x === null) return;
     contenedor.scrollTo({ left: x - contenedor.clientWidth / 2, behavior: "smooth" });
   }
@@ -407,8 +454,6 @@
   $("btn-siguiente").addEventListener("click", () => { pararGiro(); visor.girar(1); });
   $("deslizador").addEventListener("input", (ev) => { pararGiro(); visor.ir(Number(ev.target.value)); });
   $("btn-autorotar").addEventListener("click", alternarGiro);
-  $("btn-maquina-anterior").addEventListener("click", () => irMaquina(-1));
-  $("btn-maquina-siguiente").addEventListener("click", () => irMaquina(1));
 
   // ---------- pantalla completa ----------
   // Android (Chrome) y Windows (Chrome/Edge) lo permiten; en iPhone no existe
@@ -445,6 +490,7 @@
       if (ev.key === "Escape") cerrarFicha();
       return;
     }
+    if (ev.key === "Escape" && puntoAbierto >= 0 && !menuAbierto()) return cerrarPunto();
     if (menuAbierto()) {
       if (ev.key === "Escape") { cerrarMenu(); $("btn-selector").focus({ preventScroll: true }); }
       else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -456,13 +502,200 @@
       }
       return;
     }
-    if (ev.target.closest("input, textarea")) return;
+    // Los botones de "Ver por dentro" son casillas: con el foco en una, las teclas siguen girando la máquina.
+    if (ev.target.closest("textarea, input:not([type=checkbox])")) return;
     if (ev.key === "ArrowLeft") { pararGiro(); visor.girar(-1); }
     else if (ev.key === "ArrowRight") { pararGiro(); visor.girar(1); }
     else if (ev.key === "ArrowUp" || ev.key === "PageUp") { ev.preventDefault(); irMaquina(-1); }
     else if (ev.key === "ArrowDown" || ev.key === "PageDown") { ev.preventDefault(); irMaquina(1); }
-    else if (ev.key === " " && maquinaActual && maquinaActual.fotos && !ev.target.closest("button")) { ev.preventDefault(); alternarGiro(); }
+    else if (ev.key === " " && maquinaActual && maquinaActual.fotos && !ev.target.closest("button, input")) { ev.preventDefault(); alternarGiro(); }
     else if ((ev.key === "c" || ev.key === "C") && maquinaActual && maquinaActual.conCapas) setCapasActivas(!capasActivas);
+  });
+
+  // ---------- puntos de interés ----------
+  // Botones numerados sobre la máquina (js/puntos.js). Siguen a la máquina al
+  // girar y se esconden en las fotos en que esa parte queda tapada. Al tocar uno
+  // se abre su panel: un vídeo (un trozo que se repite) y una explicación. Si el
+  // punto tiene vídeos de varios productos, se elige con los botones de debajo.
+
+  const CIERRE_PUNTO_MS = 200;   // lo que dura la animación de cierre (estilos.css)
+  const video = $("punto-video");
+  let tramo = null;              // trozo de vídeo que se repite: { archivo, desde, hasta }
+  let productoElegido = null;    // el producto elegido se mantiene al pasar a otro punto
+  let cierrePunto = 0;
+
+  function montarPuntos() {
+    const capa = $("puntos");
+    capa.replaceChildren();
+    capa.classList.remove("puntos--listos");
+    puntosListos = false;
+    for (const [i, punto] of maquinaActual.puntos.entries()) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "punto punto--oculto";
+      boton.textContent = i + 1;
+      boton.title = punto.titulo;
+      boton.setAttribute("aria-label", `Punto de interés ${i + 1}: ${punto.titulo}`);
+      boton.addEventListener("click", () => (puntoAbierto === i ? cerrarPunto() : abrirPunto(i)));
+      capa.append(boton);
+    }
+    colocarPuntos();
+  }
+
+  // Los puntos salen cuando la máquina ha terminado de entrar (la animación la
+  // agranda: antes no estarían en su sitio).
+  function mostrarPuntosAlEntrar(maquina) {
+    const lienzo = $("lienzo");
+    const animaciones = lienzo.getAnimations ? lienzo.getAnimations() : [];
+    Promise.all(animaciones.map((a) => a.finished.catch(() => {}))).then(() => {
+      if (maquinaActual !== maquina) return;
+      puntosListos = true;
+      colocarPuntos();
+      $("puntos").classList.add("puntos--listos");
+    });
+  }
+
+  // Se llama después de cada dibujo del visor: pone cada botón sobre su sitio en la foto que se ve.
+  function colocarPuntos() {
+    const capa = $("puntos");
+    const maquina = maquinaActual;
+    capa.hidden = !(puntosActivos && puntosListos && maquina && maquina.puntos.length && visor.total);
+    if (capa.hidden) return;
+    const lienzo = $("lienzo");
+    for (const [i, boton] of [...capa.children].entries()) {
+      const posiciones = maquina.puntos[i].posiciones;
+      const k = Math.round((visor.indice * posiciones.length) / visor.total) % posiciones.length;
+      const pos = posiciones[k];
+      const p = pos && visor.aPantalla(pos[0], pos[1]);
+      const visible = !!p && p.x >= 0 && p.y >= 0 && p.x <= lienzo.clientWidth && p.y <= lienzo.clientHeight;
+      boton.classList.toggle("punto--oculto", !visible);
+      boton.tabIndex = visible ? 0 : -1;
+      // Tapado: se desvanece donde estaba.
+      if (visible) {
+        boton.style.left = `${p.x}px`;
+        boton.style.top = `${p.y}px`;
+      }
+    }
+  }
+
+  function marcarPuntoActivo() {
+    for (const [i, boton] of [...$("puntos").children].entries()) {
+      boton.classList.toggle("punto--activo", i === puntoAbierto);
+      boton.setAttribute("aria-expanded", String(i === puntoAbierto));
+    }
+  }
+
+  function abrirPunto(i) {
+    const punto = maquinaActual && maquinaActual.puntos[i];
+    if (!punto) return;
+    clearTimeout(cierrePunto);
+    const panel = $("punto-panel");
+    const yaAbierto = !panel.hidden && !panel.classList.contains("punto-panel--cerrando");
+    puntoAbierto = i;
+    pararGiro();
+    $("punto-numero").textContent = i + 1;
+    $("punto-titulo").textContent = punto.titulo;
+    $("punto-texto").textContent = punto.texto || "";
+    $("punto-texto").hidden = !punto.texto;
+    $("punto-detalles").hidden = !infoDe(maquinaActual);
+
+    // Productos: el que se eligió la última vez, si este punto lo tiene.
+    const elegido = punto.videos.find((v) => v.producto === productoElegido) || punto.videos[0];
+    const productos = $("punto-productos");
+    productos.replaceChildren();
+    for (const v of punto.videos) {
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = "producto";
+      boton.textContent = v.producto;
+      boton.setAttribute("aria-pressed", String(v === elegido));
+      if (punto.videos.length === 1) boton.disabled = true;   // solo hay vídeo de este producto
+      boton.addEventListener("click", () => {
+        productoElegido = v.producto;
+        for (const otro of productos.children) otro.setAttribute("aria-pressed", String(otro === boton));
+        ponerVideo(v);
+      });
+      productos.append(boton);
+    }
+    ponerVideo(elegido);
+
+    panel.classList.remove("punto-panel--cerrando");
+    panel.hidden = false;
+    $("punto-cuerpo").scrollTop = 0;
+    animar(panel, yaAbierto ? "punto-panel--cambio" : "punto-panel--abriendo");
+    marcarPuntoActivo();
+    ajustarInset();
+  }
+
+  function cerrarPunto({ animada = true } = {}) {
+    const panel = $("punto-panel");
+    if (panel.hidden) return;
+    puntoAbierto = -1;
+    tramo = null;
+    video.pause();
+    marcarPuntoActivo();
+    ajustarInset();
+    const terminar = () => {
+      panel.hidden = true;
+      panel.classList.remove("punto-panel--abriendo", "punto-panel--cambio", "punto-panel--cerrando");
+      // Suelta el vídeo (memoria y descarga).
+      video.removeAttribute("src");
+      video.load();
+    };
+    clearTimeout(cierrePunto);
+    if (!animada) return terminar();
+    panel.classList.add("punto-panel--cerrando");
+    cierrePunto = setTimeout(terminar, CIERRE_PUNTO_MS);
+  }
+
+  // ----- vídeo: repite el trozo [desde, hasta] -----
+  let cuadro = 0;
+  const conCuadros = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
+
+  function ponerVideo(v) {
+    tramo = v;
+    const src = new URL(rutaVideo(v), location.href).href;
+    $("punto-video-caja").classList.add("punto-panel__video--cargando");
+    if (video.src !== src) video.src = src;
+    try { video.currentTime = v.desde || 0; } catch (e) { /* aún sin datos: se pone en loadedmetadata */ }
+    const r = video.play();
+    if (r && r.catch) r.catch(() => {});
+    // Comprobar en cada fotograma (más exacto que timeupdate, que va a saltos de ~250 ms).
+    if (conCuadros) {
+      video.cancelVideoFrameCallback(cuadro);
+      const cadaCuadro = () => { vigilarTramo(); cuadro = video.requestVideoFrameCallback(cadaCuadro); };
+      cuadro = video.requestVideoFrameCallback(cadaCuadro);
+    }
+  }
+
+  function volverAlPrincipio() {
+    video.currentTime = tramo.desde || 0;
+    const r = video.play();
+    if (r && r.catch) r.catch(() => {});
+  }
+
+  function vigilarTramo() {
+    if (!tramo || video.seeking) return;
+    const fin = tramo.hasta || video.duration;
+    if (fin && video.currentTime >= fin - 0.05) volverAlPrincipio();
+  }
+
+  video.addEventListener("timeupdate", vigilarTramo);
+  video.addEventListener("ended", () => { if (tramo) volverAlPrincipio(); });
+  video.addEventListener("loadedmetadata", () => {
+    if (!tramo) return;
+    const desde = tramo.desde || 0;
+    if (video.currentTime < desde - 0.3 || (tramo.hasta && video.currentTime > tramo.hasta)) video.currentTime = desde;
+  });
+  video.addEventListener("playing", () => $("punto-video-caja").classList.remove("punto-panel__video--cargando"));
+  video.addEventListener("waiting", () => $("punto-video-caja").classList.add("punto-panel__video--cargando"));
+
+  $("punto-cerrar").addEventListener("click", () => cerrarPunto());
+  $("activar-puntos").addEventListener("change", (ev) => {
+    tocado = true;
+    puntosActivos = ev.target.checked;
+    if (!puntosActivos) cerrarPunto();
+    colocarPuntos();
   });
 
   // ---------- ficha de la máquina ----------
@@ -601,6 +834,7 @@
   }
 
   $("btn-info").addEventListener("click", abrirFicha);
+  $("punto-detalles").addEventListener("click", abrirFicha);
   $("ficha-cerrar").addEventListener("click", () => cerrarFicha());
   $("ficha-fondo").addEventListener("click", () => cerrarFicha());
 
@@ -653,6 +887,7 @@
     clearTimeout(esperaInicio);
     clearInterval(relojCuenta);
     cerrarFicha({ animada: false });
+    cerrarPunto({ animada: false });
     cerrarMenu();
     setAutorotar(false);
     const inicio = $("inicio");

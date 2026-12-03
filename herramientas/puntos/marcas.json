@@ -1,0 +1,13 @@
+[
+  {"maquina": "01_tolva", "punto": "1", "foto": 7, "x": 0.38, "y": 0.36},
+  {"maquina": "02_cinta_entrada", "punto": "1", "centro_arriba": true},
+  {"maquina": "03_cyclone_iqf", "punto": "1", "foto": 4, "x": 0.375, "y": 0.41, "capa": "ventilacion"},
+  {"maquina": "03_cyclone_iqf", "punto": "2", "foto": 4, "x": 0.7, "y": 0.54, "capa": "ventilacion"},
+  {"maquina": "04_cinta_intermedia", "punto": "1", "foto": 4, "x": 0.615, "y": 0.47},
+  {"maquina": "04_cinta_intermedia", "punto": "2", "foto": 4, "x": 0.47, "y": 0.47},
+  {"maquina": "05_secado", "punto": "1", "foto": 4, "x": 0.46, "y": 0.36, "capa": "ventilacion"},
+  {"maquina": "06_cinta_salida", "punto": "1", "foto": 4, "x": 0.635, "y": 0.27},
+  {"maquina": "06_cinta_salida", "punto": "2", "foto": 4, "x": 0.27, "y": 0.55},
+  {"maquina": "07_cinta_final", "punto": "1", "foto": 4, "x": 0.62, "y": 0.28},
+  {"maquina": "07_cinta_final", "punto": "2", "foto": 4, "x": 0.3, "y": 0.4}
+]

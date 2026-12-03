@@ -1,6 +1,7 @@
 // "Descargar para usar sin conexión": descarga de una vez todas las fotos de
-// todas las máquinas y capas (en el tamaño que usa este aparato) al almacén
-// del navegador. El service worker (sw.js) las sirve desde ahí cuando no hay red.
+// todas las máquinas y capas (en el tamaño que usa este aparato) y los vídeos
+// de los puntos de interés al almacén del navegador. El service worker (sw.js)
+// los sirve desde ahí cuando no hay red.
 //
 // Solo funciona donde hay service worker: https (web publicada) o localhost.
 
@@ -19,7 +20,7 @@
   const relleno = $("relleno-sin-conexion");
   let descargando = false;
 
-  // Todas las fotos que necesita este aparato, con dirección completa (como las pide el visor).
+  // Todas las fotos que necesita este aparato y los vídeos, con dirección completa (como los pide la web).
   function fotosNecesarias() {
     const tamano = tamanoFotos();
     const urls = [];
@@ -28,7 +29,12 @@
         for (let n = 1; n <= capa.fotos; n++) urls.push(new URL(rutaFoto(maquina, capa, n, tamano), location.href).href);
       }
     }
-    return urls;
+    for (const puntos of Object.values(window.PUNTOS || {})) {
+      for (const punto of puntos) {
+        for (const video of punto.videos || []) urls.push(new URL(rutaVideo(video), location.href).href);
+      }
+    }
+    return [...new Set(urls)];
   }
 
   function pintar(estado, datos = {}) {
@@ -40,7 +46,7 @@
     else if (estado === "descargando") {
       texto.textContent = `Descargando… ${datos.hechas} de ${datos.total}`;
       relleno.style.width = `${(datos.hechas / datos.total) * 100}%`;
-    } else if (estado === "error") texto.textContent = `${datos.faltan} imágenes fallaron · toca para reintentar`;
+    } else if (estado === "error") texto.textContent = `${datos.faltan} archivos fallaron · toca para reintentar`;
     else texto.textContent = datos.faltan && datos.faltan < datos.total
       ? `Descargar para usar sin conexión (faltan ${datos.faltan})`
       : "Descargar para usar sin conexión";

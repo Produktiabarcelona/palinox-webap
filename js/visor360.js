@@ -23,13 +23,14 @@
   const cerrar = (fuente) => { if (fuente && fuente.close) fuente.close(); };
 
   class Visor360 {
-    constructor(lienzo, { onCambio, onProgreso, onProgresoCapa, onInteraccion } = {}) {
+    constructor(lienzo, { onCambio, onProgreso, onProgresoCapa, onInteraccion, onDibujo } = {}) {
       this.lienzo = lienzo;
       this.ctx = lienzo.getContext("2d");
       this.onCambio = onCambio || (() => {});
       this.onProgreso = onProgreso || (() => {});
       this.onProgresoCapa = onProgresoCapa || (() => {});
       this.onInteraccion = onInteraccion || (() => {});
+      this.onDibujo = onDibujo || (() => {});   // después de cada dibujo (p. ej. para mover los puntos de interés)
 
       this.maquina = null;
       this.capas = [];          // { def, fotos: [{ fuente, w, h } | null], total, cargadas, carga, alfa, objetivo }
@@ -42,7 +43,12 @@
       this.ultimoAuto = 0;
       this.ultimoPaso = 0;
       this.pendiente = false;
-      this.insetIzq = 0;        // px (CSS) que tapa el panel de capas a la izquierda: se encuadra a su derecha
+      // px (CSS) que tapan los paneles a los lados (capas a la izquierda, punto de
+      // interés a la derecha): la máquina se encuadra en el hueco que queda. Al
+      // cambiar, se desliza hasta su sitio nuevo.
+      this.inset = { izq: 0, der: 0 };
+      this.insetVisto = { izq: 0, der: 0 };
+      this.caja = null;         // dónde se ha dibujado la foto la última vez (px del lienzo)
 
       this.analisis = document.createElement("canvas");
       this.analisisCtx = this.analisis.getContext("2d", { willReadFrequently: true });
@@ -332,10 +338,19 @@
       }
     }
 
-    setInsetIzq(px) {
-      if (Math.abs(px - this.insetIzq) < 1) return;
-      this.insetIzq = px;
+    setInsets(izq, der) {
+      if (Math.abs(izq - this.inset.izq) < 1 && Math.abs(der - this.inset.der) < 1) return;
+      this.inset = { izq, der };
+      // Sin máquina a la vista no hay nada que deslizar: se pone directamente.
+      if (!this.caja) this.insetVisto = { izq, der };
       this.pedirDibujo();
+    }
+
+    // Punto de la foto (de 0 a 1) → píxeles CSS sobre el lienzo, según el último dibujo.
+    aPantalla(x, y) {
+      if (!this.caja) return null;
+      const dpr = window.devicePixelRatio || 1;
+      return { x: (this.caja.x + x * this.caja.w) / dpr, y: (this.caja.y + y * this.caja.h) / dpr };
     }
 
     pedirDibujo() {
@@ -361,6 +376,16 @@
           this.onCambio(this.indice, this.total);
         }
         seguir = true;
+      }
+
+      // Los paneles de los lados han cambiado: la máquina se desliza a su nuevo encuadre.
+      for (const lado of ["izq", "der"]) {
+        const falta = this.inset[lado] - this.insetVisto[lado];
+        if (Math.abs(falta) < 0.5) this.insetVisto[lado] = this.inset[lado];
+        else {
+          this.insetVisto[lado] += falta * Math.min(1, dt / 90);
+          seguir = true;
+        }
       }
 
       // Fundido de las capas hacia su opacidad.
@@ -399,19 +424,21 @@
     // Dónde va la foto en el lienzo (para la capa que sea: todas miden lo mismo).
     colocacion(foto) {
       const dpr = window.devicePixelRatio || 1;
-      const inset = Math.min(this.insetIzq * dpr, this.lienzo.width * 0.24);
-      const cw = this.lienzo.width - inset;
+      const izq = Math.min(this.insetVisto.izq * dpr, this.lienzo.width * 0.24);
+      const der = Math.min(this.insetVisto.der * dpr, this.lienzo.width * 0.4);
+      const cw = this.lienzo.width - izq - der;
       const ch = this.lienzo.height;
       const v = this.encuadreConMargen();
       const escala = Math.min(cw / v.w, ch / v.h);
-      const ox = inset + (cw - v.w * escala) / 2 - v.x * escala;
+      const ox = izq + (cw - v.w * escala) / 2 - v.x * escala;
       const oy = (ch - v.h * escala) / 2 - v.y * escala;
       return { x: ox, y: oy, w: foto.w * escala, h: foto.h * escala };
     }
 
     dibujar() {
       this.limpiar();
-      if (!this.encuadre) return;
+      this.caja = null;
+      if (!this.encuadre) return this.onDibujo();
       let caja = null;
       this.ctx.imageSmoothingEnabled = true;
       this.ctx.imageSmoothingQuality = "high";
@@ -425,6 +452,8 @@
       }
       this.ctx.globalAlpha = 1;
       if (caja) this.difuminarBordes(caja.x, caja.y, caja.w, caja.h);
+      this.caja = caja;
+      this.onDibujo();
     }
 
     // La sombra del render llega al borde de la foto; si el escenario es más

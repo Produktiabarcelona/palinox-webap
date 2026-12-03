@@ -7,6 +7,9 @@
 // - Las fotos de las máquinas se guardan la primera vez que se ven, o todas a
 //   la vez con el botón "Descargar para usar sin conexión". Llevan ?v=<versión>,
 //   así que si se regeneran se descargan de nuevo.
+// - Los vídeos de los puntos de interés solo se guardan con ese botón (el
+//   navegador los pide a trozos y un trozo no se puede guardar). Guardados, se
+//   sirven a trozos desde la copia; si no, van directos a la red.
 //
 // Cuando cambies archivos de la app (html, css, js), sube la versión en js/version.js.
 
@@ -24,6 +27,8 @@ const ARCHIVOS_APP = [
   "js/fotos-web.js",
   "js/maquinas.js",
   "js/info-maquinas.js",
+  "js/puntos.js",
+  "js/puntos-posiciones.js",
   "js/visor360.js",
   "js/planta.js",
   "js/sin-conexion.js",
@@ -79,6 +84,12 @@ self.addEventListener("fetch", (ev) => {
     return;
   }
 
+  // Vídeos: de la copia guardada si está (a trozos, como los pide el navegador); si no, de la red tal cual.
+  if (url.pathname.includes("/assets/videos/")) {
+    ev.respondWith(videoGuardado(ev.request));
+    return;
+  }
+
   // Resto de la app: la red si contesta rápido (para ver cambios); si no, la copia.
   ev.respondWith((async () => {
     const cache = await caches.open(CACHE_APP);
@@ -95,3 +106,35 @@ self.addEventListener("fetch", (ev) => {
     }
   })());
 });
+
+// El navegador pide los vídeos por trozos ("Range: bytes=inicio-fin"): se
+// responde con ese trozo de la copia guardada (206), como haría el servidor.
+async function videoGuardado(peticion) {
+  const guardado = await caches.match(peticion.url, { cacheName: CACHE_FOTOS });
+  if (!guardado) return fetch(peticion);
+  const rango = peticion.headers.get("range");
+  if (!rango) return guardado;
+  const datos = await guardado.blob();
+  const total = datos.size;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(rango.trim());
+  let inicio = 0;
+  let fin = total - 1;
+  if (m && m[1]) {
+    inicio = Number(m[1]);
+    if (m[2]) fin = Math.min(Number(m[2]), total - 1);
+  } else if (m && m[2]) {
+    inicio = Math.max(0, total - Number(m[2]));   // "bytes=-500": los últimos 500
+  }
+  if (inicio >= total || inicio > fin) {
+    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${total}` } });
+  }
+  return new Response(datos.slice(inicio, fin + 1), {
+    status: 206,
+    headers: {
+      "Content-Type": guardado.headers.get("Content-Type") || "video/mp4",
+      "Content-Range": `bytes ${inicio}-${fin}/${total}`,
+      "Content-Length": String(fin - inicio + 1),
+      "Accept-Ranges": "bytes"
+    }
+  });
+}
