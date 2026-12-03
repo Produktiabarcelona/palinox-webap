@@ -3,7 +3,121 @@
 // (caja) y, por capa, cuántas fotos tiene y su versión.
 
 window.FOTOS_WEB = {
-  "02_spiroblow": {
+  "01_tolva": {
+    "caja": [
+      0.1286,
+      0.1673,
+      0.8714,
+      1.0
+    ],
+    "capas": {
+      "base": {
+        "fotos": 36,
+        "v": "18ddf9eb82"
+      }
+    }
+  },
+  "02_cinta_entrada": {
+    "caja": [
+      0.0991,
+      0.1899,
+      0.9009,
+      0.822
+    ],
+    "capas": {
+      "base": {
+        "fotos": 36,
+        "v": "24bf1edf5d"
+      }
+    }
+  },
+  "03_cyclone_iqf": {
+    "caja": [
+      0.089,
+      0.2093,
+      0.911,
+      1.0
+    ],
+    "capas": {
+      "cintas": {
+        "fotos": 36,
+        "v": "802538f42a"
+      },
+      "exterior": {
+        "fotos": 36,
+        "v": "2c50af159f"
+      },
+      "ventilacion": {
+        "fotos": 36,
+        "v": "ec816d9087"
+      }
+    }
+  },
+  "04_cinta_intermedia": {
+    "caja": [
+      0.125,
+      0.1667,
+      0.875,
+      1.0
+    ],
+    "capas": {
+      "base": {
+        "fotos": 36,
+        "v": "3f4a284228"
+      }
+    }
+  },
+  "05_secado": {
+    "caja": [
+      0.0939,
+      0.214,
+      0.9061,
+      1.0
+    ],
+    "capas": {
+      "cintas": {
+        "fotos": 36,
+        "v": "2e10994bb1"
+      },
+      "exterior": {
+        "fotos": 36,
+        "v": "6698c2fa99"
+      },
+      "ventilacion": {
+        "fotos": 36,
+        "v": "61d5690840"
+      }
+    }
+  },
+  "06_cinta_salida": {
+    "caja": [
+      0.1036,
+      0.052,
+      0.8964,
+      1.0
+    ],
+    "capas": {
+      "base": {
+        "fotos": 36,
+        "v": "a231031491"
+      }
+    }
+  },
+  "07_cinta_final": {
+    "caja": [
+      0.0965,
+      0.1453,
+      0.9035,
+      0.9407
+    ],
+    "capas": {
+      "base": {
+        "fotos": 36,
+        "v": "a6cc592e09"
+      }
+    }
+  },
+  "08_spiroblow": {
     "caja": [
       0.1002,
       0.1207,
@@ -21,63 +135,59 @@ window.FOTOS_WEB = {
       }
     }
   },
-  "03_snowstorm_iqf": {
+  "09_snowstorm_iqf": {
     "caja": [
-      0.0523,
-      0.2306,
-      0.9477,
+      0.0833,
+      0.2308,
+      0.9167,
       1.0
     ],
     "capas": {
       "cinta": {
         "fotos": 36,
-        "v": "9bb2af1266"
-      },
-      "entrada_salida": {
-        "fotos": 36,
-        "v": "365ce084aa"
+        "v": "34d9189623"
       },
       "estructura": {
         "fotos": 36,
-        "v": "5d32375e6c"
+        "v": "aed05db789"
       },
       "evaporadores": {
         "fotos": 36,
-        "v": "9dd1594423"
+        "v": "0001891733"
       },
       "exterior": {
         "fotos": 36,
-        "v": "f75b262e62"
+        "v": "7350053b91"
       }
     }
   },
-  "04_snowstorm_bloque": {
+  "10_snowstorm_bloque": {
     "caja": [
-      0.0832,
-      0.2309,
-      0.9168,
+      0.0857,
+      0.2308,
+      0.9143,
       1.0
     ],
     "capas": {
       "cinta": {
         "fotos": 36,
-        "v": "7b5b584474"
+        "v": "b115b20e35"
       },
       "entrada_salida": {
         "fotos": 36,
-        "v": "3d0d6b99f5"
+        "v": "3e07b7c6c5"
       },
       "estructura": {
         "fotos": 36,
-        "v": "1e38b7d66d"
+        "v": "b002d9965f"
       },
       "evaporadores": {
         "fotos": 36,
-        "v": "99d7e5defd"
+        "v": "366ea165aa"
       },
       "exterior": {
         "fotos": 36,
-        "v": "c98cc45fc3"
+        "v": "05dfa867f1"
       }
     }
   }

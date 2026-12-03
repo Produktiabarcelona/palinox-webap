@@ -3,7 +3,9 @@
 
 (function () {
   const $ = (id) => document.getElementById(id);
-  const maquinas = window.MAQUINAS;
+  // Solo las máquinas que ya tienen su 360°: las demás no salen en ningún sitio.
+  const conFotos = window.MAQUINAS.filter((m) => m.fotos);
+  const maquinas = conFotos.length ? conFotos : window.MAQUINAS;
 
   let maquinaActual = null;
   let tocado = false; // el visitante ya ha movido algo en esta máquina: no girar solo
@@ -214,6 +216,7 @@
     pintarFlechasMaquina();
 
     for (const li of $("lista-maquinas").children) {
+      if (!li.dataset.id) continue;   // título de grupo
       const activa = Number(li.dataset.id) === id;
       li.querySelector("button").classList.toggle("maquina--activa", activa);
       li.querySelector("button").setAttribute("aria-current", activa ? "true" : "false");
@@ -282,14 +285,32 @@
 
   // ---------- lista ----------
 
-  for (const maquina of maquinas) {
+  // La de window.MAQUINA_INICIAL si tiene fotos; si no, la primera con fotos.
+  function maquinaInicial() {
+    return maquinas.find((m) => m.id === window.MAQUINA_INICIAL && m.fotos) || maquinas.find((m) => m.fotos) || maquinas[0];
+  }
+
+  // Las máquinas van agrupadas por túnel (ver TUNELES en js/maquinas.js): cada
+  // grupo lleva su título; las que no son de ningún túnel, "Otras máquinas".
+  const tuneles = window.TUNELES || [];
+  let grupoAnterior;
+  for (const [i, maquina] of maquinas.entries()) {
+    const tunel = tuneles.find((t) => t.id === maquina.tunel);
+    const grupo = tunel ? tunel.grupo || tunel.nombre : tuneles.length ? "Otras máquinas" : null;
+    if (grupo && grupo !== grupoAnterior) {
+      const titulo = document.createElement("li");
+      titulo.className = "lista-maquinas__grupo";
+      titulo.textContent = grupo;
+      $("lista-maquinas").append(titulo);
+    }
+    grupoAnterior = grupo;
     const li = document.createElement("li");
     li.dataset.id = maquina.id;
     const boton = document.createElement("button");
     boton.type = "button";
     boton.className = "maquina" + (maquina.fotos ? "" : " maquina--sin-fotos");
     boton.innerHTML =
-      `<span class="maquina__numero">${maquina.id}</span>` +
+      `<span class="maquina__numero">${i + 1}</span>` +   // posición en la lista (sin huecos)
       `<span class="maquina__nombre"></span>` +
       `<svg class="maquina__flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
     boton.querySelector(".maquina__nombre").textContent = maquina.nombre;
@@ -304,7 +325,9 @@
   function modelosDe(maquina) {
     const familia = maquina.familia && (window.FAMILIAS || {})[maquina.familia];
     if (!familia) return maquinas.map((m) => ({ nombre: m.corto || m.nombre, maquina: m }));
-    return familia.map((nombre) => ({ nombre, maquina: maquinas.find((m) => m.corto === nombre) || null }));
+    return familia
+      .map((nombre) => ({ nombre, maquina: maquinas.find((m) => m.corto === nombre) || null }))
+      .filter((modelo) => modelo.maquina);
   }
 
   function pintarMenu() {
@@ -604,10 +627,12 @@
     return document.documentElement.classList.contains("en-inicio");
   }
 
-  // La máquina de la portada: la primera con capas (o con fotos), en el ángulo
-  // de window.PORTADA_FOTO. Las capas se apilan y el cerramiento se funde.
+  // La máquina de la portada: la inicial si tiene capas (si no, la primera con
+  // capas o con fotos), en el ángulo de window.PORTADA_FOTO. Las capas se
+  // apilan y el cerramiento se funde.
   function montarPortada() {
-    const maquina = maquinas.find((m) => m.conCapas) || maquinas.find((m) => m.fotos);
+    const inicial = maquinaInicial();
+    const maquina = (inicial.conCapas && inicial) || maquinas.find((m) => m.conCapas) || maquinas.find((m) => m.fotos);
     if (!maquina) return;
     const n = Math.min(window.PORTADA_FOTO || 1, maquina.fotos);
     const contenedor = $("inicio-maquina");
@@ -635,8 +660,8 @@
     if (volviendo) animar(inicio, "inicio--volviendo");
     document.documentElement.classList.add("en-inicio");
     $("cuenta-atras").hidden = true;
-    // El siguiente visitante empieza por la primera máquina con fotos.
-    const primera = maquinas.find((m) => m.fotos) || maquinas[0];
+    // El siguiente visitante empieza por la máquina inicial.
+    const primera = maquinaInicial();
     if (maquinaActual === primera) setCapasActivas(false);
     seleccionar(primera.id);
   }
@@ -734,10 +759,12 @@
     $("inicio").addEventListener("click", entrarShowroom);
   }
 
-  // Se abre la máquina de la dirección (#maquina-2) o, si no hay, la primera con fotos.
+  // Se abre la máquina de la dirección (#maquina-2) o, si no hay, la inicial.
+  // Si la dirección pide una que no sale (p. ej. un enlace viejo), se corrige.
   const inicial = /^#maquina-(\d+)$/.exec(location.hash);
-  const porDefecto = (maquinas.find((m) => m.fotos) || maquinas[0]).id;
-  const idInicial = inicial && maquinas.some((m) => m.id === Number(inicial[1])) ? Number(inicial[1]) : porDefecto;
-  seleccionar(idInicial, { actualizarUrl: false });
+  const porDefecto = maquinaInicial().id;
+  const valida = inicial && maquinas.some((m) => m.id === Number(inicial[1]));
+  const idInicial = valida ? Number(inicial[1]) : porDefecto;
+  seleccionar(idInicial, { actualizarUrl: Boolean(inicial) && !valida });
   if (window.MODO_KIOSCO) mostrarInicio({ volviendo: false });
 })();

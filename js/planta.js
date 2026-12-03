@@ -1,6 +1,6 @@
 // Menú de abajo: los tres túneles de congelación de Palinox (js/maquinas.js →
 // TUNELES), cada uno dibujado como un plano. El de la máquina que se ve se
-// ilumina; tocando uno se abre su primera máquina con fotos.
+// ilumina; tocando uno se abre su máquina ("maquina" en TUNELES).
 //
 // Los dibujos son SVG de líneas (vista de alzado), para que se vean nítidos a
 // cualquier tamaño y se puedan teñir con CSS. Cada dibujo ocupa 400 × 140 y el
@@ -152,7 +152,7 @@
         boton.querySelector(".etapa__nombre").textContent = tunel.nombre;
         boton.addEventListener("click", () => {
           if (!maquinas.length) return;
-          const elegida = maquinas.find((m) => m.fotos) || maquinas[0];
+          const elegida = maquinas.find((m) => m.id === tunel.maquina && m.fotos) || maquinas.find((m) => m.fotos) || maquinas[0];
           this.onSeleccion(elegida.id, tunel.id);
         });
         this.botones.set(tunel.id, boton);

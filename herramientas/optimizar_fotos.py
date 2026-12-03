@@ -126,7 +126,8 @@ def numero(f: Path):
 
 def serie_principal(carpeta: Path):
     """Fotos de la serie con más imágenes (mismo nombre delante del número), en orden."""
-    todas = [f for f in carpeta.iterdir() if f.is_file() and f.suffix.lower() in EXTENSIONES]
+    # Los archivos vacíos (0 bytes: un render que falló) no cuentan; dejan un hueco en la serie.
+    todas = [f for f in carpeta.iterdir() if f.is_file() and f.suffix.lower() in EXTENSIONES and f.stat().st_size > 0]
     if not todas:
         return [], []
     sin_numero = [f for f in todas if numero(f) is None]
@@ -189,6 +190,24 @@ def main() -> None:
                     continue
                 if fotos:
                     series[capa] = fotos
+
+            # Si a una serie le falta algún número (un render que salió vacío o no
+            # llegó), no se convierte: las fotos quedarían desplazadas y las capas
+            # no encajarían. Se deja lo que hubiera y se avisa.
+            huecos = {}
+            for capa, fotos in series.items():
+                nums = [numero(f) for f in fotos]
+                faltan_n = sorted(set(range(nums[0], nums[-1] + 1)) - set(nums))
+                if faltan_n:
+                    huecos[capa] = faltan_n
+            if huecos:
+                detalle = "; ".join(f"{c}: falta la foto {', '.join(map(str, n))}" for c, n in huecos.items())
+                print(f"{maquina.name}: AVISO — no se convierte ({detalle}).")
+                if maquina.name in previo:
+                    resumen[maquina.name] = previo[maquina.name]
+                continue
+            if len({len(f) for f in series.values()}) > 1:
+                print(f"{maquina.name}: AVISO — las capas no tienen el mismo número de fotos; no encajarán al girar.")
 
             if not series:
                 # Sin originales (el repo no los incluye) pero con WebP ya hechos: se conserva.

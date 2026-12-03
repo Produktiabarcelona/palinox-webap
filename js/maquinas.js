@@ -4,7 +4,8 @@
 //   nombre   → texto de la lista y de la cabecera
 //   corto    → nombre corto (menú "Otras máquinas")
 //   carpeta  → carpeta dentro de assets/maquinas/ con sus fotos
-//   tunel    → (opcional) en qué túnel del menú de abajo sale (ver TUNELES)
+//   tunel    → (opcional) a qué túnel del menú de abajo pertenece (ver TUNELES);
+//              en la lista sale bajo el título de su grupo
 //   familia  → (opcional) qué modelos salen en el menú "Otras máquinas" (ver FAMILIAS)
 //   capas    → (opcional) renders superpuestos con la misma cámara, cada uno en
 //              una subcarpeta (assets/maquinas/<carpeta>/<capa>/). Se dibujan en
@@ -21,37 +22,65 @@
 //   2. Ejecuta:  python herramientas/optimizar_fotos.py
 //      (crea las versiones WebP para ordenador y móvil y actualiza js/fotos-web.js)
 //   3. Pon aquí su nombre, su carpeta y, si es un túnel, su tunel.
+//
+// Una máquina que aún no tiene sus fotos convertidas no sale en la web (ni en la
+// lista ni en los menús): aparece sola en cuanto se ejecuta el paso 2.
 
 // Menú de abajo: los tres túneles de congelación de Palinox, cada uno con su
-// dibujo (js/planta.js). Al tocar uno se abre su primera máquina con fotos y se
-// ilumina el de la máquina que se ve (las dos Snow Storm comparten el suyo).
+// dibujo (js/planta.js). Se ilumina el de la máquina que se ve y, al tocarlo,
+// se abre su "maquina". "grupo" es el título que lleva en la lista de máquinas.
 window.TUNELES = [
-  { id: 1, nombre: "Cyclone IQF", dibujo: "cyclone" },
-  { id: 2, nombre: "Spiroblow", dibujo: "spiroblow" },
-  { id: 3, nombre: "Snow Storm", dibujo: "snowstorm" }
+  { id: 1, nombre: "Cyclone IQF", dibujo: "cyclone", maquina: 3, grupo: "Línea Cyclone IQF" },
+  { id: 2, nombre: "Spiroblow", dibujo: "spiroblow", maquina: 8, grupo: "Spiroblow" },
+  { id: 3, nombre: "Snow Storm", dibujo: "snowstorm", maquina: 9, grupo: "Snow Storm" }
 ];
 
+// La máquina que se ve al abrir la web (y al volver a la portada en el kiosco).
+window.MAQUINA_INICIAL = 3;
+
 window.MAQUINAS = [
-  { id: 1, nombre: "Túnel de congelación Cyclone IQF", corto: "Cyclone IQF", carpeta: "01_cyclone_iqf", tunel: 1, familia: "congelacion" },
+  // Línea Cyclone IQF: cada pieza tiene su propio 360°, en el orden de la línea.
+  { id: 1, nombre: "Tolva con elevador", corto: "Tolva", carpeta: "01_tolva", tunel: 1, familia: "cyclone" },
+  { id: 2, nombre: "Cinta de entrada", corto: "Cinta de entrada", carpeta: "02_cinta_entrada", tunel: 1, familia: "cyclone" },
   {
-    id: 2, nombre: "Túnel en espiral Spiroblow", corto: "Spiroblow", carpeta: "02_spiroblow", tunel: 2, familia: "congelacion",
+    id: 3, nombre: "Túnel de congelación Cyclone IQF", corto: "Cyclone IQF", carpeta: "03_cyclone_iqf", tunel: 1, familia: "congelacion",
+    capas: [
+      // "ventilacion" es el interior entero (cintas + ventiladores); "cintas", solo las cintas.
+      { carpeta: "cintas", nombre: "Cintas", icono: "cinta" },
+      { carpeta: "ventilacion", nombre: "Ventilación", icono: "aire" },
+      { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
+    ]
+  },
+  { id: 4, nombre: "Cinta intermedia", corto: "Cinta intermedia", carpeta: "04_cinta_intermedia", tunel: 1, familia: "cyclone" },
+  {
+    id: 5, nombre: "Túnel de secado", corto: "Secado", carpeta: "05_secado", tunel: 1, familia: "cyclone",
+    capas: [
+      // Igual que el túnel Cyclone: "ventilacion" lleva también las cintas.
+      { carpeta: "cintas", nombre: "Cintas", icono: "cinta" },
+      { carpeta: "ventilacion", nombre: "Ventilación", icono: "aire" },
+      { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
+    ]
+  },
+  { id: 6, nombre: "Cinta de salida", corto: "Cinta de salida", carpeta: "06_cinta_salida", tunel: 1, familia: "cyclone" },
+  { id: 7, nombre: "Cinta final", corto: "Cinta final", carpeta: "07_cinta_final", tunel: 1, familia: "cyclone" },
+  {
+    id: 8, nombre: "Túnel en espiral Spiroblow", corto: "Spiroblow", carpeta: "08_spiroblow", tunel: 2, familia: "congelacion",
     capas: [
       { carpeta: "interior", nombre: "Espiral y evaporadores", icono: "espiral" },
       { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
     ]
   },
   {
-    id: 3, nombre: "Túnel de congelación Snow Storm IQF", corto: "Snow Storm IQF", carpeta: "03_snowstorm_iqf", tunel: 3, familia: "congelacion",
+    id: 9, nombre: "Túnel de congelación Snow Storm IQF", corto: "Snow Storm IQF", carpeta: "09_snowstorm_iqf", tunel: 3, familia: "congelacion",
     capas: [
       { carpeta: "evaporadores", nombre: "Evaporadores y ventiladores", icono: "evaporador" },
       { carpeta: "cinta", nombre: "Cinta transportadora", icono: "cinta" },
       { carpeta: "estructura", nombre: "Estructura", icono: "estructura" },
-      { carpeta: "entrada_salida", nombre: "Mesas de entrada y salida", icono: "cinta" },
       { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
     ]
   },
   {
-    id: 4, nombre: "Túnel de congelación Snow Storm Bloque", corto: "Snow Storm Bloque", carpeta: "04_snowstorm_bloque", tunel: 3, familia: "congelacion",
+    id: 10, nombre: "Túnel de congelación Snow Storm Bloque", corto: "Snow Storm Bloque", carpeta: "10_snowstorm_bloque", tunel: 3, familia: "congelacion",
     capas: [
       { carpeta: "evaporadores", nombre: "Evaporadores y ventiladores", icono: "evaporador" },
       { carpeta: "cinta", nombre: "Cinta transportadora", icono: "cinta" },
@@ -59,17 +88,15 @@ window.MAQUINAS = [
       { carpeta: "entrada_salida", nombre: "Entrada y salida de producto", icono: "cinta" },
       { carpeta: "exterior", nombre: "Cerramiento", icono: "estructura", principal: true, envolvente: true }
     ]
-  },
-  { id: 5, nombre: "Descongelador rápido", corto: "Descongelador", carpeta: "05_descongelador" },
-  { id: 6, nombre: "Cocedero industrial", corto: "Cocedero", carpeta: "06_cocedero" },
-  { id: 7, nombre: "Enfriador por ducha", corto: "Enfriador por ducha", carpeta: "07_enfriador_ducha" }
+  }
 ];
 
-// Menú "Otras máquinas" de la cabecera: los modelos de la misma familia. Los
-// que coinciden con el nombre corto de una máquina de la lista la abren; el
-// resto sale como "Próximamente". Una máquina sin familia muestra todas.
+// Menú "Otras máquinas" de la cabecera: los modelos de la misma familia. Cada
+// nombre abre la máquina de la lista con ese nombre corto; los que aún no
+// tienen fotos no salen. Una máquina sin familia muestra todas.
 window.FAMILIAS = {
-  congelacion: ["Cyclone IQF", "Snow Storm IQF", "Snow Storm Bloque", "Spiroblow"]
+  congelacion: ["Cyclone IQF", "Snow Storm IQF", "Snow Storm Bloque", "Spiroblow"],
+  cyclone: ["Tolva", "Cinta de entrada", "Cyclone IQF", "Cinta intermedia", "Secado", "Cinta de salida", "Cinta final"]
 };
 
 // Pantalla de inicio del modo kiosco: ángulo (nº de foto) en el que se ve la
