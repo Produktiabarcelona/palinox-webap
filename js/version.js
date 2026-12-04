@@ -2,4 +2,4 @@
 // sw.js (nombre de la copia guardada). Súbela cada vez que cambies html, css o
 // js: los aparatos descargan la versión nueva y así puedes comprobar qué
 // versión tiene cargada cada uno.
-self.VERSION_APP = "v9";
+self.VERSION_APP = "v11";

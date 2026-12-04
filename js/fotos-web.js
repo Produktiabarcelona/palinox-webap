@@ -13,7 +13,7 @@ window.FOTOS_WEB = {
     "capas": {
       "base": {
         "fotos": 36,
-        "v": "18ddf9eb82"
+        "v": "208d2916a8"
       }
     }
   },
@@ -113,7 +113,7 @@ window.FOTOS_WEB = {
     "capas": {
       "base": {
         "fotos": 36,
-        "v": "a6cc592e09"
+        "v": "5db0704b92"
       }
     }
   },

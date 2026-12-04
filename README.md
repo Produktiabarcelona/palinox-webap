@@ -55,6 +55,7 @@ Una máquina puede tener varios renders 360° hechos **con la misma cámara y el
 
 - Debajo de la máquina hay una barra **"Ver por dentro"** con un botón por capa (en el móvil, arriba). Al abrir solo está encendida la capa `principal` (la máquina cerrada).
 - Cada botón enciende o apaga su capa. Con el cerramiento y alguna capa de dentro encendidos, la capa `envolvente` (el cerramiento) se vuelve translúcida (rayos X); si se apagan todas, vuelve la `principal`. La tecla `C` alterna entre la máquina cerrada y la vista por dentro.
+- Cada capa se carga la primera vez que se enciende. Mientras carga, se sigue viendo la vista de antes y su botón se va llenando (con el porcentaje); cuando tiene las 36 fotos, la vista nueva sale entera y a la vez (si se encienden varias, salen juntas). Así nunca se ve una capa a medias ni con fotos de otro ángulo.
 - El nombre del botón es el `nombre` de la capa en `js/maquinas.js`: corto, para que quepan en el móvil.
 
 Las capas se declaran en `js/maquinas.js` (nombre, icono, orden de abajo arriba). Para añadir otra pasada (cinta transportadora, flujo de aire…) basta con renderizarla con la misma cámara y fondo transparente, guardarla en `assets/maquinas/<máquina>/<capa>/` y declararla.

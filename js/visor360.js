@@ -5,6 +5,8 @@
 // cámara (p. ej. el cerramiento exterior y el interior). Se dibujan una sobre
 // otra, cada una con su opacidad, y al encender o apagar una se funde. La capa
 // "principal" se carga primero; el resto solo cuando se piden (ahorra memoria).
+// Mientras una capa pedida carga, se sigue viendo la vista de antes: la nueva
+// sale entera, con todas sus fotos (si no, se vería a trozos y desincronizada).
 //
 // El encuadre sale de la "caja" de la máquina que calcula optimizar_fotos.py
 // (la unión de todas las fotos), así la máquina ocupa el escenario y no salta
@@ -33,7 +35,7 @@
       this.onDibujo = onDibujo || (() => {});   // después de cada dibujo (p. ej. para mover los puntos de interés)
 
       this.maquina = null;
-      this.capas = [];          // { def, fotos: [{ fuente, w, h } | null], total, cargadas, carga, alfa, objetivo }
+      this.capas = [];          // { def, fotos: [{ fuente, w, h } | null], total, cargadas, carga, alfa, objetivo, mostrado }
       this.principal = null;
       this.indice = 0;
       this.total = 0;
@@ -73,7 +75,8 @@
         cargadas: 0,
         carga: null,
         alfa: def === maquina.principal ? 1 : 0,
-        objetivo: def === maquina.principal ? 1 : 0
+        objetivo: def === maquina.principal ? 1 : 0,   // lo pedido
+        mostrado: def === maquina.principal ? 1 : 0    // hacia donde se funde (lo pedido, cuando ya ha cargado)
       }));
       this.principal = this.capas.find((c) => c.def === maquina.principal) || null;
       this.total = this.principal ? this.principal.total : 0;
@@ -250,7 +253,13 @@
       return !!capa && capa.cargadas >= capa.total;
     }
 
-    // Una capa envolvente no se vuelve translúcida hasta que hay algo que ver debajo.
+    // ¿Alguna capa pedida (aparte de la principal) aún no tiene todas sus fotos?
+    hayPendientes() {
+      return this.capas.some((c) => c !== this.principal && c.objetivo > 0 && c.cargadas < c.total);
+    }
+
+    // Opacidad a la que va cada capa con todo lo pedido ya cargado. Una capa
+    // envolvente no se vuelve translúcida hasta que hay algo que ver debajo.
     objetivoReal(capa) {
       if (!capa.def.envolvente || capa.objetivo >= 1 || capa.objetivo <= 0) return capa.objetivo;
       const i = this.capas.indexOf(capa);
@@ -388,10 +397,13 @@
         }
       }
 
-      // Fundido de las capas hacia su opacidad.
+      // Fundido de las capas hacia su opacidad. Mientras carga alguna capa pedida
+      // se queda la vista de antes; cuando ya están todas, cambia todo a la vez.
       const paso = dt / MS_FUNDIDO_CAPA;
+      const pendientes = this.hayPendientes();
       for (const capa of this.capas) {
-        const objetivo = this.objetivoReal(capa);
+        if (!pendientes) capa.mostrado = this.objetivoReal(capa);
+        const objetivo = capa.mostrado;
         if (capa.alfa !== objetivo) {
           capa.alfa = capa.alfa < objetivo ? Math.min(objetivo, capa.alfa + paso) : Math.max(objetivo, capa.alfa - paso);
           seguir = true;

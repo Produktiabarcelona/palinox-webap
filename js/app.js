@@ -225,8 +225,13 @@
     const li = document.querySelector(`#lista-capas li[data-capa="${CSS.escape(capa.carpeta)}"]`);
     if (!li) return;
     const texto = li.querySelector(".capa__carga");
+    const porcentaje = Math.round((cargadas / total) * 100);
     texto.hidden = cargadas >= total;
-    texto.textContent = `${Math.round((cargadas / total) * 100)}%`;
+    texto.textContent = `${porcentaje}%`;
+    // Mientras carga, el botón se va llenando (la capa sale cuando está entera).
+    const boton = li.querySelector(".capa");
+    boton.classList.toggle("capa--cargando", cargadas < total);
+    boton.style.setProperty("--carga", `${porcentaje}%`);
   }
 
   // Todas las capas a la vez o solo la principal (tecla C).

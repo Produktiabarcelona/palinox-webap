@@ -649,6 +649,11 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .capa__nombre { flex: none; }
 .capa__carga { font-size: 11px; color: inherit; opacity: 0.8; font-variant-numeric: tabular-nums; }
+/* Encendida pero aún cargando: se llena de izquierda a derecha. La capa no sale hasta que está entera. */
+.capa--on.capa--cargando, .capa--on.capa--cargando:hover {
+  border-color: rgba(var(--acento-rgb), 0.6);
+  background: linear-gradient(90deg, rgba(var(--acento-rgb), 0.3) var(--carga, 0%), rgba(255, 255, 255, 0.04) var(--carga, 0%));
+}
 
 /* Interruptor ("Activar capas") y casillas, con el estilo del mockup. */
 .interruptor {
