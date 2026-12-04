@@ -1560,7 +1560,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
     order: 3;
     border-right: 0;
     border-top: 1px solid var(--linea);
-    padding: 18px 14px calc(24px + env(safe-area-inset-bottom));
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
     overflow: visible;
   }
 
@@ -1574,7 +1574,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .btn-autorotar .btn-pildora__icono { display: block; }
   .visor__acciones { gap: 6px; }
 
-  .escenario { flex: none; height: calc(clamp(240px, 70vw, 56vh) + var(--solape)); margin: 8px 0 0; }
+  /* En móviles altos, el sitio que sobra abajo de la página es para la máquina. */
+  .visor { flex: 1 0 auto; }
+  .escenario { flex: 1 0 auto; height: calc(clamp(240px, 70vw, 56vh) + var(--solape)); margin: 8px 0 0; }
   /* "Ver por dentro" arriba del visor (ahí sobra sitio sobre la máquina): etiqueta y, debajo, los botones. */
   .capas {
     top: 8px; bottom: auto; left: 8px; right: 8px;
@@ -1608,13 +1610,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .punto-panel--abriendo { animation-name: punto-panel-sube; }
   .punto-panel--cerrando { animation-name: punto-panel-baja; }
 
-  .lista-maquinas { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
-  .lateral__pie { margin-top: 10px; }
-}
-
-/* Tablet en vertical: la lista en tres columnas. */
-@media (min-width: 601px) and (max-width: 860px) {
-  .lista-maquinas { grid-template-columns: repeat(3, 1fr); }
+  /* Sin la lista de máquinas: repetía el menú de abajo (y el del título). Abajo queda solo
+     "Descargar para usar sin conexión" con la versión al lado. */
+  .lateral__titulo, .lista-maquinas { display: none; }
+  .lateral__pie { display: flex; align-items: center; gap: 12px; margin-top: 0; padding-top: 0; }
+  .sin-conexion { flex: 1; min-width: 0; margin: 0; padding-top: 0; border-top: 0; }
+  .sin-conexion__btn { padding: 10px 6px; font-size: 12.5px; }
+  .version { margin: 0 6px 0 auto; }
 }
 
 /* Móvil: el título y los botones en una sola fila; si el nombre no cabe, pasa a dos líneas. */
@@ -1649,9 +1651,4 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .visor { padding-top: calc(6px + env(safe-area-inset-top)); }
   .escenario { height: calc(100dvh - 120px + var(--solape)); min-height: 180px; }
   .controles__deslizador { padding-top: 14px; gap: 4px; }
-  .lista-maquinas { grid-template-columns: repeat(3, 1fr); }
-}
-
-@media (max-width: 420px) {
-  .lista-maquinas { grid-template-columns: 1fr; }
 }
