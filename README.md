@@ -7,6 +7,8 @@ Es la misma base que el visor de PROMMEK, adaptada al diseño oscuro del mockup 
 Web publicada: https://produktiabarcelona.github.io/palinox-webap/
 Modo kiosco: https://produktiabarcelona.github.io/palinox-webap/?kiosco
 
+La web empieza en una pantalla de inicio ("Entrar al showroom"), salvo si la dirección ya lleva una máquina (`#maquina-3`, como al recargar o en un enlace a una máquina), que va directa a ella. En el modo kiosco empieza siempre ahí y vuelve a ella tras 90 s sin tocar la pantalla.
+
 ## Ver la web en local
 
 Necesitas Python 3. Desde la carpeta del proyecto:

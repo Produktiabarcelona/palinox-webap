@@ -15,7 +15,7 @@
 (function () {
   const UMBRAL_ALFA = 200;        // píxeles más opacos que esto cuentan como "máquina" (no sombra)
   const ANCHO_ANALISIS = 240;     // tamaño reducido para medir el encuadre rápido
-  const MS_POR_FOTO_AUTO = 180;   // velocidad de Auto-rotar: 36 fotos × 180 ms ≈ 6,5 s por vuelta
+  const MS_POR_FOTO_AUTO = 360;   // velocidad de Auto-rotar: 36 fotos × 360 ms ≈ 13 s por vuelta
   const MS_FUNDIDO_CAPA = 380;    // lo que tarda una capa en aparecer o desaparecer
   const CARGAS_SIMULTANEAS = 6;
   const CACHE_FOTOS = "palinox-fotos";   // el mismo nombre que en sw.js

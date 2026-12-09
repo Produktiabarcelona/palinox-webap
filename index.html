@@ -19,15 +19,18 @@
   <link rel="preload" href="assets/fonts/Montserrat/Montserrat-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="css/estilos.css">
   <script>
-    // Modo kiosco: la pantalla de inicio se ve desde el primer momento (sin que
-    // asome la web de debajo mientras carga).
-    if (new URLSearchParams(location.search).has("kiosco")) {
-      document.documentElement.classList.add("kiosco", "en-inicio");
-    }
+    // Pantalla de inicio: siempre en el modo kiosco y, en la web, al entrar sin una
+    // máquina en la dirección (con #maquina-N, p. ej. al recargar, se va directo a ella).
+    // Se pone ya aquí para que no asome la web de debajo mientras carga.
+    (function () {
+      var kiosco = new URLSearchParams(location.search).has("kiosco");
+      if (kiosco) document.documentElement.classList.add("kiosco");
+      if (kiosco || !/^#maquina-\d+$/.test(location.hash)) document.documentElement.classList.add("en-inicio");
+    })();
   </script>
 </head>
 <body>
-  <!-- Pantalla de inicio / salvapantallas (solo en modo kiosco, ver js/app.js).
+  <!-- Pantalla de inicio (y salvapantallas en el modo kiosco, ver js/app.js).
        La máquina se monta con sus capas: el cerramiento se vuelve transparente
        poco a poco y deja ver el interior. -->
   <div class="inicio" id="inicio">

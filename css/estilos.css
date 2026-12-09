@@ -1322,9 +1322,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .ficha--cerrando .ficha__fondo, .ficha--cerrando .ficha__panel, .selector__menu--abriendo, .capas { animation: none; }
 }
 
-/* ---------- pantalla de inicio (modo kiosco) ---------- */
+/* ---------- pantalla de inicio ---------- */
 /* Tapa toda la app. Se ve mientras <html> tenga la clase "en-inicio": la pone
-   un script en el <head> y la quitan/ponen js/app.js al entrar y tras un rato sin tocar. */
+   un script en el <head> y la quitan/ponen js/app.js al entrar y, en el kiosco,
+   tras un rato sin tocar. */
 
 .inicio {
   display: none;
@@ -1415,6 +1416,14 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   line-height: 1.25;
 }
 .inicio__lema span { color: var(--acento-claro); font-weight: 400; font-size: 0.68em; letter-spacing: 0.02em; }
+
+/* Pantallas verticales o casi cuadradas (móvil, tablet, pantalla de feria en vertical): al lado
+   del lema el logo no cabe, así que va centrado arriba y el lema debajo (el logo mide 5,86 : 1). */
+@media (max-aspect-ratio: 6/5) {
+  .inicio__logo { left: 0; right: 0; width: min(62vw, 30vh); height: auto; min-height: 0; margin: 0 auto; }
+  .inicio__lema { top: calc(4vh + min(62vw, 30vh) / 5.86 + 2.5vh); padding: 0 6vw; }
+  .inicio__maquina { top: 25vh; }
+}
 
 .inicio__entrar {
   position: absolute;

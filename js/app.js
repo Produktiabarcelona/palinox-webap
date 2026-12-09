@@ -820,10 +820,11 @@
   $("ficha-cerrar").addEventListener("click", () => cerrarFicha());
   $("ficha-fondo").addEventListener("click", () => cerrarFicha());
 
-  // ---------- modo kiosco ----------
-  // Pantalla táctil de exposición (web abierta con ?kiosco). Empieza en la
-  // pantalla de inicio; tocándola se entra al showroom. Si nadie toca la
-  // pantalla en ESPERA_INICIO_MS, vuelve a la pantalla de inicio. Un círculo
+  // ---------- pantalla de inicio y modo kiosco ----------
+  // La web empieza en la pantalla de inicio (si la dirección no lleva ya una
+  // máquina, ver index.html); tocándola se entra al showroom. En el modo kiosco
+  // (pantalla táctil de exposición, web abierta con ?kiosco) empieza siempre ahí
+  // y, si nadie toca la pantalla en ESPERA_INICIO_MS, vuelve a ella. Un círculo
   // en la cabecera va vaciándose con el tiempo que queda.
 
   const ESPERA_INICIO_MS = 90 * 1000;
@@ -939,8 +940,9 @@
     $("cuenta-atras").classList.toggle("cuenta-atras--ultimos", quedan <= 15);
   }
 
-  // Cualquier uso de la pantalla vuelve a poner la cuenta atrás al principio.
+  // Cualquier uso de la pantalla vuelve a poner la cuenta atrás al principio (solo en el kiosco).
   function reiniciarEspera() {
+    if (!window.MODO_KIOSCO) return;
     if (enInicio() && !$("inicio").classList.contains("inicio--saliendo")) return;
     clearTimeout(esperaInicio);
     esperaInicio = setTimeout(mostrarInicio, ESPERA_INICIO_MS);
@@ -972,6 +974,9 @@
     for (const tipo of ["pointerdown", "pointermove", "keydown", "wheel", "scroll"]) {
       document.addEventListener(tipo, actividad, { capture: true, passive: true });
     }
+  }
+  const conPortada = enInicio();   // index.html ya ha decidido si se empieza en la pantalla de inicio
+  if (conPortada) {
     montarPortada();
     $("inicio").addEventListener("click", entrarShowroom);
   }
@@ -983,5 +988,5 @@
   const valida = inicial && maquinas.some((m) => m.id === Number(inicial[1]));
   const idInicial = valida ? Number(inicial[1]) : porDefecto;
   seleccionar(idInicial, { actualizarUrl: Boolean(inicial) && !valida });
-  if (window.MODO_KIOSCO) mostrarInicio({ volviendo: false });
+  if (conPortada) mostrarInicio({ volviendo: false });
 })();
