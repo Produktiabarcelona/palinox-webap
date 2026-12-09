@@ -28,7 +28,6 @@ const ARCHIVOS_APP = [
   "js/maquinas.js",
   "js/info-maquinas.js",
   "js/puntos.js",
-  "js/puntos-posiciones.js",
   "js/visor360.js",
   "js/planta.js",
   "js/sin-conexion.js",

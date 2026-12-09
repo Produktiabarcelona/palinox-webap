@@ -11,17 +11,14 @@
   let tocado = false; // el visitante ya ha movido algo en esta máquina: no girar solo
   let esperaCarga = 0;
 
-  // Puntos de interés de cada máquina (js/puntos.js), con su posición en cada
-  // foto (js/puntos-posiciones.js). Solo los que tienen posición y vídeo.
+  // Vídeos de cada máquina (js/puntos.js): el menú fijo "Vídeos". Solo los que tienen vídeo.
   for (const maquina of maquinas) {
-    const posiciones = (window.PUNTOS_POSICIONES || {})[maquina.carpeta] || {};
-    maquina.puntos = ((window.PUNTOS || {})[maquina.carpeta] || [])
-      .filter((p) => posiciones[p.punto] && p.videos && p.videos.length)
-      .map((p) => ({ ...p, posiciones: posiciones[p.punto] }));
+    maquina.puntos = ((window.PUNTOS || {})[maquina.carpeta] || []).filter((p) => p.videos && p.videos.length);
   }
-  let puntosActivos = true;     // interruptor "Puntos de interés" (el mismo para todas las máquinas)
-  let puntosListos = false;     // la máquina ya está entera en su sitio: los puntos pueden salir
-  let puntoAbierto = -1;        // número (desde 0) del punto con el panel abierto
+  let puntoAbierto = -1;        // número (desde 0) del vídeo abierto en el menú
+  // Pantalla ancha: el menú de vídeos va fijo a la derecha del visor y la máquina se encuadra en el
+  // hueco que queda. Si no, va debajo del visor y el vídeo sube desde abajo (mismo criterio en estilos.css).
+  const MENU_LATERAL = window.matchMedia("(min-width: 1240px) and (min-height: 561px)");
 
   // ---------- transición entre máquinas ----------
   // La máquina anterior se encoge y se desvanece, una onda azul se abre desde
@@ -71,8 +68,7 @@
       }
     },
     onProgresoCapa: pintarCargaCapa,
-    onInteraccion: pararGiro,
-    onDibujo: colocarPuntos
+    onInteraccion: pararGiro
   });
 
   // En pantalla táctil, mantener pulsado no abre el menú del navegador.
@@ -129,20 +125,12 @@
   function pintarPanelCapas() {
     const maquina = maquinaActual;
     const panel = $("panel-capas");
-    const conPuntos = !!(maquina && maquina.puntos.length);
-    panel.hidden = !(maquina && (maquina.conCapas || conPuntos));
+    panel.hidden = !(maquina && maquina.conCapas);
     if (panel.hidden) return ajustarInset();
-    // Una máquina sin capas pero con puntos: el panel solo lleva el interruptor de los puntos.
-    $("capas-titulo").textContent = maquina.conCapas ? "Ver por dentro" : "Vista";
-    $("bloque-capas").hidden = !maquina.conCapas;
-    $("fila-puntos").hidden = !conPuntos;
-    $("fila-puntos").classList.toggle("capas__puntos--separado", maquina.conCapas);
-    $("activar-puntos").checked = puntosActivos;
     $("activar-capas").checked = capasActivas;
     panel.classList.toggle("capas--activas", capasActivas);
     const lista = $("lista-capas");
     lista.replaceChildren();
-    if (!maquina.conCapas) return ajustarInset();
     // En el panel, la capa de arriba (la que se ve primero) va la primera.
     for (const capa of [...maquina.capas].reverse()) {
       if (!capa.fotos) continue;
@@ -250,16 +238,25 @@
     setCapasActivas(ev.target.checked);
   });
 
-  // En pantallas anchas, con un punto de interés abierto, la máquina se encuadra
-  // a la izquierda de su panel. ("Ver por dentro" va abajo y no la tapa.)
+  // Pantalla ancha: la máquina se encuadra a la izquierda del menú de vídeos (si la máquina tiene).
+  // Con el vídeo en un panel que se abre por encima (pantallas estrechas pero de 900 px o más, como un móvil
+  // en horizontal), se encuadra a la izquierda del panel mientras está abierto. ("Ver por dentro" va abajo.)
   function ajustarInset() {
     const escenario = $("escenario");
-    if (escenario.clientWidth < 900) return visor.setInsets(0, 0);
-    const punto = $("punto-panel");
-    const der = puntoAbierto < 0 || punto.hidden ? 0 : (escenario.clientWidth - punto.offsetLeft) * 0.9;
+    const menu = $("videos");
+    let der = 0;
+    let reservado = 0;   // el hueco del menú: "Ver por dentro" y el control de giro se centran en el resto
+    if (MENU_LATERAL.matches && !menu.hidden) {
+      der = Math.max(0, escenario.getBoundingClientRect().right - menu.getBoundingClientRect().left) + 6;
+      reservado = Math.round(der);
+    } else if (escenario.clientWidth >= 900 && puntoAbierto >= 0 && !$("punto-panel").hidden) {
+      der = (escenario.clientWidth - $("punto-panel").offsetLeft) * 0.9;
+    }
+    escenario.parentElement.style.setProperty("--reservado", `${reservado}px`);
     visor.setInsets(0, der);
   }
   new ResizeObserver(ajustarInset).observe($("escenario"));
+  MENU_LATERAL.addEventListener("change", ajustarInset);
 
   // ---------- selección de máquina ----------
 
@@ -269,7 +266,7 @@
     cerrarPunto({ animada: false });
     maquinaActual = maquina;
     cerrarMenu();
-    montarPuntos();
+    montarVideos();
 
     $("titulo-maquina").textContent = maquina.nombre;
     $("btn-info").hidden = !infoDe(maquina);
@@ -317,7 +314,6 @@
     }, ESPERA_BARRA_MS);
     visor.cargar(maquina).then((ok) => {
       if (maquinaActual !== maquina) return;
-      if (ok) mostrarPuntosAlEntrar(maquina);
       // Al cambiar de máquina empieza girando sola, cuando ya están todas las fotos.
       if (ok && !tocado && !enInicio()) setAutorotar(true);
       if (!ok) {
@@ -517,11 +513,12 @@
     else if ((ev.key === "c" || ev.key === "C") && maquinaActual && maquinaActual.conCapas) setCapasActivas(!capasActivas);
   });
 
-  // ---------- puntos de interés ----------
-  // Botones numerados sobre la máquina (js/puntos.js). Siguen a la máquina al
-  // girar y se esconden en las fotos en que esa parte queda tapada. Al tocar uno
-  // se abre su panel: un vídeo (un trozo que se repite) y una explicación. Si el
-  // punto tiene vídeos de varios productos, se elige con los botones de debajo.
+  // ---------- vídeos ----------
+  // Menú fijo "Vídeos" de la máquina (js/puntos.js): una fila por vídeo. Al elegir una se
+  // abre su panel: un vídeo (un trozo que se repite) y una explicación. Si hay vídeos de
+  // varios productos, se elige con los botones de debajo. Pantalla ancha: el menú está a
+  // la derecha del visor y el panel se despliega dentro; si no, el menú va bajo el visor
+  // y el panel sube desde abajo.
 
   const CIERRE_PUNTO_MS = 200;   // lo que dura la animación de cierre (estilos.css)
   const video = $("punto-video");
@@ -529,63 +526,31 @@
   let productoElegido = null;    // el producto elegido se mantiene al pasar a otro punto
   let cierrePunto = 0;
 
-  function montarPuntos() {
-    const capa = $("puntos");
-    capa.replaceChildren();
-    capa.classList.remove("puntos--listos");
-    puntosListos = false;
+  // Una fila por vídeo de la máquina que se ve; sin vídeos, el menú no sale.
+  function montarVideos() {
+    const lista = $("videos-lista");
+    lista.replaceChildren();
     for (const [i, punto] of maquinaActual.puntos.entries()) {
-      const boton = document.createElement("button");
-      boton.type = "button";
-      boton.className = "punto punto--oculto";
-      boton.textContent = i + 1;
-      boton.title = punto.titulo;
-      boton.setAttribute("aria-label", `Punto de interés ${i + 1}: ${punto.titulo}`);
-      boton.addEventListener("click", () => (puntoAbierto === i ? cerrarPunto() : abrirPunto(i)));
-      capa.append(boton);
+      const li = document.createElement("li");
+      li.innerHTML =
+        `<button class="videos__fila" type="button" aria-expanded="false" aria-controls="punto-panel">` +
+        `<span class="videos__numero" aria-hidden="true"></span>` +
+        `<span class="videos__nombre"></span>` +
+        `<svg class="videos__play" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg>` +
+        `</button>`;
+      li.querySelector(".videos__numero").textContent = i + 1;
+      li.querySelector(".videos__nombre").textContent = punto.titulo;
+      li.querySelector("button").addEventListener("click", () => (puntoAbierto === i ? cerrarPunto() : abrirPunto(i)));
+      lista.append(li);
     }
-    colocarPuntos();
-  }
-
-  // Los puntos salen cuando la máquina ha terminado de entrar (la animación la
-  // agranda: antes no estarían en su sitio).
-  function mostrarPuntosAlEntrar(maquina) {
-    const lienzo = $("lienzo");
-    const animaciones = lienzo.getAnimations ? lienzo.getAnimations() : [];
-    Promise.all(animaciones.map((a) => a.finished.catch(() => {}))).then(() => {
-      if (maquinaActual !== maquina) return;
-      puntosListos = true;
-      colocarPuntos();
-      $("puntos").classList.add("puntos--listos");
-    });
-  }
-
-  // Se llama después de cada dibujo del visor: pone cada botón sobre su sitio en la foto que se ve.
-  function colocarPuntos() {
-    const capa = $("puntos");
-    const maquina = maquinaActual;
-    capa.hidden = !(puntosActivos && puntosListos && maquina && maquina.puntos.length && visor.total);
-    if (capa.hidden) return;
-    const lienzo = $("lienzo");
-    for (const [i, boton] of [...capa.children].entries()) {
-      const posiciones = maquina.puntos[i].posiciones;
-      const k = Math.round((visor.indice * posiciones.length) / visor.total) % posiciones.length;
-      const pos = posiciones[k];
-      const p = pos && visor.aPantalla(pos[0], pos[1]);
-      const visible = !!p && p.x >= 0 && p.y >= 0 && p.x <= lienzo.clientWidth && p.y <= lienzo.clientHeight;
-      boton.classList.toggle("punto--oculto", !visible);
-      boton.tabIndex = visible ? 0 : -1;
-      // Tapado: se desvanece donde estaba.
-      if (visible) {
-        boton.style.left = `${p.x}px`;
-        boton.style.top = `${p.y}px`;
-      }
-    }
+    $("videos").hidden = !maquinaActual.puntos.length;
+    ajustarInset();
   }
 
   function marcarPuntoActivo() {
-    for (const [i, boton] of [...$("puntos").children].entries()) {
-      boton.classList.toggle("punto--activo", i === puntoAbierto);
+    for (const [i, li] of [...$("videos-lista").children].entries()) {
+      const boton = li.firstElementChild;
+      boton.classList.toggle("videos__fila--activa", i === puntoAbierto);
       boton.setAttribute("aria-expanded", String(i === puntoAbierto));
     }
   }
@@ -696,12 +661,7 @@
   video.addEventListener("waiting", () => $("punto-video-caja").classList.add("punto-panel__video--cargando"));
 
   $("punto-cerrar").addEventListener("click", () => cerrarPunto());
-  $("activar-puntos").addEventListener("change", (ev) => {
-    tocado = true;
-    puntosActivos = ev.target.checked;
-    if (!puntosActivos) cerrarPunto();
-    colocarPuntos();
-  });
+
 
   // ---------- ficha de la máquina ----------
   // "Detalles de máquina": ventana con la descripción (js/info-maquinas.js) y

@@ -550,13 +550,13 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 .capas {
   position: absolute;
   left: 0;
-  right: 0;
+  right: var(--reservado, 0px);   /* con el menú de vídeos a la derecha, se centra en el resto */
   bottom: calc(var(--solape) - 2px);
   z-index: 3;
   display: flex;
   align-items: center;
   width: max-content;
-  max-width: calc(100% - 28px);
+  max-width: calc(100% - 28px - var(--reservado, 0px));
   margin: 0 auto;
   padding: 5px;
   border: 1px solid rgba(var(--acento-rgb), 0.45);
@@ -606,14 +606,14 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 }
-#bloque-capas, .capas__lista li, .capas__puntos { flex: none; }
+#bloque-capas, .capas__lista li { flex: none; }
 /* El interruptor "Activar capas" ya no se ve (sigue para la tecla C). */
 #bloque-capas > .capas__activar { display: none; }
 
 .capas__lista { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; }
 
 /* Cada capa, un botón. La casilla sigue dentro (para el teclado y los lectores de pantalla). */
-.capa, .capas__puntos {
+.capa {
   position: relative;
   display: flex;
   align-items: center;
@@ -628,15 +628,15 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.capa:hover, .capas__puntos:hover { background: rgba(255, 255, 255, 0.09); }
+.capa:hover { background: rgba(255, 255, 255, 0.09); }
 /* Encendida: azul suave (no macizo), para que la vista no se vaya a lo que ya se ve. */
-.capa--on, .capa--on:hover, .capas__puntos:has(.interruptor:checked) {
+.capa--on, .capa--on:hover {
   border-color: var(--acento);
   background: rgba(var(--acento-rgb), 0.28);
   color: #fff;
 }
-.capa:has(.casilla:focus-visible), .capas__puntos:has(.interruptor:focus-visible) { outline: 2px solid var(--acento-claro); outline-offset: 2px; }
-.capa .casilla, .capas__puntos .interruptor {
+.capa:has(.casilla:focus-visible) { outline: 2px solid var(--acento-claro); outline-offset: 2px; }
+.capa .casilla {
   position: absolute;
   width: 1px; height: 1px;
   opacity: 0;
@@ -711,84 +711,97 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .casilla:disabled { cursor: default; }
 
-/* "Puntos de interés": otro botón de la barra (solo, en las máquinas sin capas). */
-.capas__puntos--separado { margin-left: 4px; }
-.capas__puntos-texto { display: flex; align-items: center; gap: 7px; }
+/* ---------- vídeos de la máquina (js/puntos.js): menú fijo ---------- */
 
-/* ---------- puntos de interés (js/puntos.js) ---------- */
-
-/* Capa de los botones, encima de la máquina. Solo los botones reciben el dedo:
-   el resto deja arrastrar la máquina por debajo. */
-.puntos {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.35s ease;
+/* Pantalla estrecha: una sección bajo el visor. Pantalla ancha: una tarjeta fija a la derecha
+   del visor (más abajo). */
+.videos {
+  --videos-ancho: 340px;
+  margin: 8px 0 0;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--linea-2);
+  border-radius: var(--radio);
+  background: rgba(255, 255, 255, 0.025);
 }
-.puntos--listos { opacity: 1; }
-
-.punto {
-  position: absolute;
-  left: 0;
-  top: 0;
+.videos__titulo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--texto);
+}
+.videos__titulo svg {
+  flex: none;
+  width: 16px; height: 16px;
+  fill: none; stroke: var(--acento-claro); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.videos__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.videos__fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px 9px 10px;
+  border: 1px solid var(--linea-2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--texto);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.videos__fila:hover { background: rgba(255, 255, 255, 0.09); }
+/* El que está abierto: azul suave, como los botones encendidos de "Ver por dentro". */
+.videos__fila--activa, .videos__fila--activa:hover {
+  border-color: var(--acento);
+  background: rgba(var(--acento-rgb), 0.28);
+  color: #fff;
+}
+.videos__fila:focus-visible { outline: 2px solid var(--acento-claro); outline-offset: 2px; }
+.videos__numero {
+  flex: none;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
-  padding: 0;
-  border: 2px solid #fff;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--acento);
   color: #fff;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 12px rgba(var(--brillo-rgb), 0.45);
-  cursor: pointer;
-  pointer-events: auto;
-  transition: opacity 0.18s ease, transform 0.18s ease, background-color 0.15s, color 0.15s;
 }
-/* Halo que late para que se vea que se puede tocar. */
-.punto::before {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border: 2px solid rgba(var(--brillo-rgb), 0.85);
-  border-radius: 50%;
-  pointer-events: none;
-  animation: punto-late 2.4s ease-out infinite;
+.videos__nombre { flex: 1; min-width: 0; }
+.videos__play {
+  flex: none;
+  width: 18px; height: 18px;
+  fill: none; stroke: var(--texto-2); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
 }
-/* Zona de toque más grande que el círculo. */
-.punto::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
-@keyframes punto-late {
-  0%       { transform: scale(1); opacity: 0.9; }
-  70%, 100% { transform: scale(1.9); opacity: 0; }
-}
-.punto:hover { transform: scale(1.12); }
-.punto--activo { background: #fff; color: var(--acento); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), 0 0 0 5px rgba(var(--acento-rgb), 0.45); }
-.punto--activo::before { animation: none; opacity: 0; }
-.punto--oculto { opacity: 0; transform: scale(0.4); pointer-events: none; }
-.punto--oculto::after { display: none; }
+.videos__fila--activa .videos__play { stroke: #fff; }
 
-/* Panel del punto: a la derecha del visor (en el móvil, abajo; ver más abajo). */
+/* Panel del vídeo elegido. Por defecto sube desde abajo de la pantalla, a todo el ancho;
+   en pantalla ancha se despliega dentro de la tarjeta (más abajo). */
 .punto-panel {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 4;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  width: 360px;
-  max-width: calc(100% - 28px);
-  max-height: calc(100% - 14px - var(--solape));
+  max-height: 64dvh;
+  padding-bottom: env(safe-area-inset-bottom);
   border: 1px solid #1f262d;
-  border-radius: 12px;
-  background: var(--fondo-panel);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  border-width: 1px 0 0;
+  border-radius: 16px 16px 0 0;
+  background: rgba(9, 13, 18, 0.96);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   overflow: hidden;
@@ -798,7 +811,7 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 14px 12px 12px 16px;
+  padding: 14px 14px 12px 16px;
 }
 .punto-panel__numero {
   flex: none;
@@ -823,7 +836,7 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   text-transform: uppercase;
   color: var(--texto);
 }
-.punto-panel__cerrar { width: 32px; height: 32px; margin: -3px -2px 0 0; }
+.punto-panel__cerrar { width: 38px; height: 38px; margin: -3px -2px 0 0; }
 .punto-panel__cerrar svg { width: 16px; height: 16px; }
 
 .punto-panel__cuerpo {
@@ -834,6 +847,8 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .punto-panel__video {
   position: relative;
+  max-width: 520px;
+  margin: 0 auto;
   aspect-ratio: 16 / 9;
   border-radius: 8px;
   background: #05080b;
@@ -874,18 +889,72 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 .punto-panel__texto { margin: 12px 0 0; color: #c3cad3; font-size: 14px; line-height: 1.55; }
 .punto-panel__detalles { margin-top: 14px; }
 
-.punto-panel--abriendo { animation: punto-panel-entra 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.punto-panel--abriendo { animation: punto-panel-sube 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .punto-panel--cambio .punto-panel__cabecera,
 .punto-panel--cambio .punto-panel__cuerpo { animation: punto-panel-cambio 0.25s ease both; }
-.punto-panel--cerrando { animation: punto-panel-sale 0.2s ease-in both; pointer-events: none; }
+.punto-panel--cerrando { animation: punto-panel-baja 0.2s ease-in both; pointer-events: none; }
+@keyframes punto-panel-sube { from { opacity: 0; transform: translateY(40px); } }
+@keyframes punto-panel-baja { to { opacity: 0; transform: translateY(40px); } }
 @keyframes punto-panel-entra { from { opacity: 0; transform: translateX(18px); } }
 @keyframes punto-panel-cambio { from { opacity: 0.2; } }
 @keyframes punto-panel-sale { to { opacity: 0; transform: translateX(14px); } }
+@keyframes videos-abre { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes videos-cierra { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .punto::before { animation: none; opacity: 0; }
   .punto-panel--abriendo, .punto-panel--cambio .punto-panel__cabecera,
   .punto-panel--cambio .punto-panel__cuerpo, .punto-panel--cerrando { animation: none; }
+}
+
+/* Pantalla ancha (el mismo criterio que MENU_LATERAL en js/app.js): el menú es una tarjeta fija
+   arriba a la derecha del visor, encima del escenario (la máquina se encuadra a su izquierda), y el
+   vídeo se despliega dentro de ella, debajo de la lista. */
+@media (min-width: 1240px) and (min-height: 561px) {
+  .visor {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .visor__cabecera { grid-column: 1; grid-row: 1; }
+  .escenario, .videos { grid-column: 1; grid-row: 2; }
+  .controles { grid-column: 1; grid-row: 3; }
+  .videos {
+    z-index: 4;
+    justify-self: end;
+    align-self: start;
+    box-sizing: border-box;
+    width: var(--videos-ancho);
+    max-height: calc(100% - 40px);
+    margin: 26px 14px 0 0;
+    padding: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(var(--acento-rgb), 0.45);
+    border-radius: 16px;
+    background: var(--fondo-panel);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .videos .punto-panel {
+    position: static;
+    margin-top: 12px;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--linea-2);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    overflow: visible;
+  }
+  .punto-panel__cabecera { display: none; }
+  .punto-panel__cuerpo { padding: 12px 0 0; overflow: visible; }
+  .punto-panel__video { max-width: none; margin: 0; }
+  .punto-panel--abriendo { animation-name: videos-abre; }
+  .punto-panel--cerrando { animation-name: videos-cierra; }
 }
 
 /* ---------- controles de giro ---------- */
@@ -900,7 +969,7 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   align-items: center;
   justify-content: center;
   margin-top: calc(-1 * var(--solape));
-  padding: 0 0 14px;
+  padding: 0 var(--reservado, 0px) 14px 0;
   pointer-events: none;
 }
 .controles__grupo > * { pointer-events: auto; }
@@ -1493,11 +1562,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
 /* Pestañas de los túneles más grandes, para tocarlas con el dedo. */
 .kiosco .planta__pestana { padding: 8px 18px; font-size: 13px; }
 .kiosco .btn-circulo--grande { width: 48px; height: 48px; }
-.kiosco .capa, .kiosco .capas__puntos { padding: 11px 18px 11px 14px; font-size: 15px; }
+.kiosco .capa { padding: 11px 18px 11px 14px; font-size: 15px; }
 .kiosco .capas__titulo { font-size: 13px; }
 /* Puntos de interés y su panel, a tamaño de dedo y de lectura de pie. */
-.kiosco .punto { width: 42px; height: 42px; margin: -21px 0 0 -21px; font-size: 17px; border-width: 3px; }
-.kiosco .punto-panel { width: 440px; }
+.kiosco .videos { --videos-ancho: 440px; }
+.kiosco .videos__fila { padding: 14px 16px 14px 14px; font-size: 16px; }
+.kiosco .videos__titulo { font-size: 13px; }
+.kiosco .videos__numero { width: 30px; height: 30px; font-size: 14.5px; }
 .kiosco .punto-panel__titulo { font-size: 16px; }
 .kiosco .punto-panel__numero { width: 32px; height: 32px; font-size: 15px; }
 .kiosco .punto-panel__cerrar { width: 42px; height: 42px; }
@@ -1590,30 +1661,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   }
   .capas__cabecera { padding: 1px 4px 0; }
   .capas__titulo { font-size: 11px; }
-  .capa, .capas__puntos { padding: 6px 11px 6px 9px; font-size: 13px; }
-
-  /* El panel del punto sube desde abajo de la pantalla, a todo el ancho. */
-  .punto-panel {
-    position: fixed;
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 20;
-    width: auto;
-    max-width: none;
-    max-height: 64dvh;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
-    background: rgba(9, 13, 18, 0.96);
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
-  }
-  .punto-panel__cabecera { padding: 14px 14px 12px 16px; }
-  .punto-panel__cerrar { width: 38px; height: 38px; }
-  .punto-panel__video { max-width: 520px; margin: 0 auto; }
-  .punto-panel--abriendo { animation-name: punto-panel-sube; }
-  .punto-panel--cerrando { animation-name: punto-panel-baja; }
+  .capa { padding: 6px 11px 6px 9px; font-size: 13px; }
 
   /* Sin la lista de máquinas: repetía el menú de abajo (y el del título). Abajo queda solo
      "Descargar para usar sin conexión" con la versión al lado. */
@@ -1634,9 +1682,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .controles__grupo { width: 100%; justify-content: center; gap: 14px; padding: 0; }
   .controles__deslizador { width: 100%; max-width: 240px; }
 }
-
-@keyframes punto-panel-sube { from { opacity: 0; transform: translateY(40px); } }
-@keyframes punto-panel-baja { to { opacity: 0; transform: translateY(40px); } }
 
 /* Móvil en horizontal: el visor ocupa casi toda la pantalla y sin logo. */
 @media (max-height: 520px) and (orientation: landscape) {

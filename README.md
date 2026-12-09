@@ -1,6 +1,6 @@
 # Showroom de maquinaria · PALINOX
 
-Web estática (HTML + CSS + JavaScript, sin dependencias ni compilación) para enseñar la maquinaria de PALINOX: un visor 360° de cada máquina con **capas** (cerramiento en rayos X sobre el interior), **puntos de interés** sobre la máquina que abren un vídeo de esa parte, menú de **otras máquinas** de la familia y, abajo, un menú dibujado que cambia según el túnel que se ve (Cyclone IQF, Spiroblow o Snow Storm). Funciona como PWA: se puede instalar en el móvil o la tablet y abre sin conexión. Tiene **modo kiosco** para pantallas táctiles de feria.
+Web estática (HTML + CSS + JavaScript, sin dependencias ni compilación) para enseñar la maquinaria de PALINOX: un visor 360° de cada máquina con **capas** (cerramiento en rayos X sobre el interior), un **menú de vídeos** fijo con el proceso de esa máquina, menú de **otras máquinas** de la familia y, abajo, un menú dibujado que cambia según el túnel que se ve (Cyclone IQF, Spiroblow o Snow Storm). Funciona como PWA: se puede instalar en el móvil o la tablet y abre sin conexión. Tiene **modo kiosco** para pantallas táctiles de feria.
 
 Es la misma base que el visor de PROMMEK, adaptada al diseño oscuro del mockup de Palinox.
 
@@ -26,20 +26,20 @@ js/
   maquinas.js           máquinas, capas, túneles del menú de abajo y familias ("Otras máquinas")
   fotos-web.js          nº de fotos, versión y encuadre de cada máquina y capa (lo genera el script)
   info-maquinas.js      fichas de "Detalles de máquina"
-  puntos.js             puntos de interés: título, texto y vídeos de cada uno
-  puntos-posiciones.js  dónde está cada punto en cada foto (lo genera herramientas/puntos/puntos.py)
+  puntos.js             menú de vídeos: título, texto y vídeos de cada uno
+  puntos-posiciones.js  (ya no lo usa la web) dónde estaba cada punto en cada foto, de cuando los vídeos eran botones sobre la máquina
   visor360.js           visor 360° con capas · planta.js (menú de túneles de abajo) · app.js
   sin-conexion.js       botón "Descargar para usar sin conexión"
 assets/
   maquinas/<máquina>/<capa>/web/   fotos optimizadas en WebP (grande/ y movil/)
-  videos/               vídeos de los puntos de interés (MP4 H.264, 720p)
+  videos/               vídeos del menú (MP4 H.264, 720p)
   logo/ · fonts/        marca y tipografía
 herramientas/
   servidor.py           servidor local
   optimizar_fotos.py    convierte los renders originales a WebP (por capas)
   crear_marca.py        genera el logo provisional y los iconos de la app
   textos_maquinas.py    convierte los Word de descripciones (carpeta textos/) en js/info-maquinas.js
-  puntos/               sitúa los puntos de interés en las 36 fotos (camara.py, puntos.py, rejilla.py)
+  puntos/               (ya no lo usa la web) situaba los vídeos como botones sobre las 36 fotos (camara.py, puntos.py, rejilla.py)
 sw.js · manifest.webmanifest · icons/   PWA
 ```
 
@@ -64,14 +64,15 @@ Las capas se dibujan siempre en el mismo orden. Si cada pasada se renderiza sola
 
 El túnel Cyclone IQF y el secado tienen tres pasadas: `exterior` (cerramiento), `ventilacion` (el interior entero: cintas y ventiladores) y `cintas` (solo las cintas, para ver dentro sin los ventiladores). La Snow Storm IQF no lleva la capa de mesas de entrada y salida (las mesas ya salen en el exterior); la Bloque sí.
 
-## Puntos de interés
+## Vídeos de la máquina
 
-Botones numerados sobre la máquina que la siguen al girar y se esconden en los ángulos en que esa parte queda tapada. Al tocar uno se abre un panel (a la derecha; en el móvil, desde abajo) con un vídeo de esa parte, que se repite sin sonido, y una explicación. Si hay vídeo de varios productos (marisco, frutas y verduras, carnes y pollo) se elige con los botones de debajo del vídeo, y el elegido se mantiene al pasar a otro punto. Se encienden y apagan con el botón "Puntos de interés" de la barra "Ver por dentro" (en las máquinas sin capas, la barra se llama "Vista").
+Menú fijo **"Vídeos"** con una fila por vídeo (numerada). En pantalla ancha es una tarjeta arriba a la derecha del visor, siempre a la vista: la máquina se encuadra a su izquierda, y al elegir una fila el vídeo (que se repite sin sonido) y su explicación se despliegan dentro de la tarjeta; se cierra volviendo a tocar la fila o con Esc. En pantallas estrechas (móvil, tablet, pantalla vertical de feria) el menú va debajo del visor y el vídeo sube desde abajo. Si hay vídeo de varios productos (marisco, frutas y verduras, carnes y pollo) se elige con los botones de debajo del vídeo, y el elegido se mantiene al pasar a otro vídeo. Las máquinas sin vídeos no llevan menú. El criterio de "pantalla ancha" (1240 px de ancho y 561 de alto) es el mismo en `css/estilos.css` y `MENU_LATERAL` de `js/app.js`.
 
-De momento solo tienen puntos las piezas de la **línea Cyclone IQF**, que es de la que hay vídeos. Los textos salen de los rótulos de los vídeos.
+De momento solo tienen vídeos las piezas de la **línea Cyclone IQF**, que es de la que hay vídeos. Los textos salen de los rótulos de los vídeos.
 
-- **Contenido** (título, texto, vídeos y el trozo de cada vídeo que se repite): `js/puntos.js`.
-- **Posición**: se marca el punto en **una** foto y `herramientas/puntos/puntos.py` lo sitúa en las 36. Para eso, `camara.py` recupera la cámara del render (siguiendo detalles de la máquina de una foto a la siguiente) y la guarda en `herramientas/puntos/camaras/`. Los pasos para añadir o mover un punto están al principio de `puntos.py`; necesita `pip install opencv-python scipy numpy pillow`. Si se vuelven a renderizar las fotos de una máquina, hay que repetir su `camara.py`.
+Los vídeos eran antes botones numerados sobre la máquina que seguían el giro del 360°, pero encajarlos bien en cada foto era difícil y se cambió por este menú. Los datos de posición y sus herramientas (`js/puntos-posiciones.js`, `herramientas/puntos/`) se han dejado por si hicieran falta, pero la web ya no los usa.
+
+- **Contenido** (título, texto, vídeos y el trozo de cada vídeo que se repite): `js/puntos.js`. Cada entrada de una máquina es una fila del menú, por orden.
 - **Vídeos**: en `assets/videos/`, en MP4 H.264 de 720p sin sonido y con un fotograma clave cada segundo (así salta rápido al trozo que toca):
   ```bash
   ffmpeg -nostdin -i original.mp4 -an -c:v libx264 -preset slow -crf 28 -vf scale=-2:720 -g 25 -pix_fmt yuv420p -movflags +faststart assets/videos/nombre.mp4
@@ -98,7 +99,7 @@ Los renders originales (PNG) **no se suben a GitHub**: la web solo usa las copia
 ## Pendiente de Palinox
 
 - **Logo oficial**: `assets/logo/logo-blanco.webp` es una reconstrucción provisional hecha a partir del mockup (`herramientas/crear_marca.py`). Sustitúyelo por el logo oficial en blanco con fondo transparente.
-- **Vídeos del Spiroblow y las Snow Storm**: no hay, así que esas máquinas no tienen puntos de interés. Con vídeos (y su texto) se añaden como se explica en *Puntos de interés*.
+- **Vídeos del Spiroblow y las Snow Storm**: no hay, así que esas máquinas no llevan menú de vídeos. Con vídeos (y su texto) se añaden como se explica en *Vídeos de la máquina*.
 - **Textos de las fichas**: la ficha del Spiroblow (`js/info-maquinas.js`) es un texto provisional y el resto de máquinas no tiene. Poner los Word oficiales en `textos/` y ejecutar `python herramientas/textos_maquinas.py`.
 
 ## Publicar
