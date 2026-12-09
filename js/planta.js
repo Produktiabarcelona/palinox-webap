@@ -8,8 +8,11 @@
 // Se ilumina la máquina que se ve; tocando otra, se abre.
 //
 // Los planos son SVG de líneas (vista de alzado), para que se vean nítidos a
-// cualquier tamaño y se puedan teñir con CSS. Todos miden 140 de alto con el
-// suelo en y = 126; las piezas de la línea miden 200 de ancho y los túneles
+// cualquier tamaño y se puedan teñir con CSS. Están calcados de los renders de
+// cada máquina (mismas proporciones y piezas), vistos desde el lado en que el
+// producto va de izquierda a derecha; en las cámaras cerradas se ve el interior
+// (cintas y ventiladores) a través del cerramiento. Todos miden 140 de alto con
+// el suelo en y = 126; las piezas de la línea miden 200 de ancho y los túneles
 // enteros, 400. Cada máquina dice el suyo en "dibujo" (js/maquinas.js).
 
 (function () {
@@ -17,219 +20,291 @@
 
   // Piezas reutilizables ------------------------------------------------------
 
-  // Mesa / cinta transportadora: tablero, cinta con producto y patas.
-  function cinta(x, y, largo, { producto = true, patas = true, bloques = false } = {}) {
-    let s = `<rect x="${x}" y="${y}" width="${largo}" height="6" rx="1.5"/>` +
-            `<line x1="${x + 3}" y1="${y + 3}" x2="${x + largo - 3}" y2="${y + 3}" class="fino"/>` +
-            `<circle cx="${x + 3}" cy="${y + 3}" r="3"/><circle cx="${x + largo - 3}" cy="${y + 3}" r="3"/>`;
-    if (producto) s += bloques ? filaBloques(x + 8, x + largo - 10, y) : fila(x + 10, x + largo - 8, y);
-    if (patas) {
-      const p1 = x + Math.min(14, largo * 0.15);
-      const p2 = x + largo - Math.min(14, largo * 0.15);
-      s += `<line x1="${p1}" y1="${y + 6}" x2="${p1}" y2="${SUELO}"/>` +
-           `<line x1="${p2}" y1="${y + 6}" x2="${p2}" y2="${SUELO}"/>` + pie(p1) + pie(p2);
-      if (SUELO - y > 60) {
-        // Mesa alta: dos travesaños en vez de tijera.
-        for (const ty of [y + 24, SUELO - 22]) s += `<line x1="${p1}" y1="${ty}" x2="${p2}" y2="${ty}" class="fino"/>`;
-      } else {
-        const tijera = y + 18;
-        s += `<line x1="${p1}" y1="${tijera}" x2="${p2}" y2="${tijera}" class="fino"/>` +
-             `<line x1="${p1}" y1="${tijera}" x2="${(p1 + p2) / 2}" y2="${SUELO - 6}" class="fino"/>` +
-             `<line x1="${p2}" y1="${tijera}" x2="${(p1 + p2) / 2}" y2="${SUELO - 6}" class="fino"/>`;
+  // Cinta recta o inclinada de (x1, y1) a (x2, y2): la banda, con un tambor en
+  // cada punta, y el producto encima si se pide ("suelto" o "bloques"). Con
+  // "tacos", los tacos de un elevador.
+  function banda(x1, y1, x2, y2, { producto = null, grosor = 4, tacos = 0 } = {}) {
+    const dx = x2 - x1, dy = y2 - y1, largo = Math.hypot(dx, dy);
+    const nx = (-dy / largo) * grosor, ny = (dx / largo) * grosor;   // hacia abajo
+    const ux = -nx / grosor, uy = -ny / grosor;                       // hacia arriba
+    const r = grosor / 2;
+    let s = `<path d="M${x1} ${y1} L${x2} ${y2} M${x1 + nx} ${y1 + ny} L${x2 + nx} ${y2 + ny}"/>` +
+            `<circle cx="${x1 + nx / 2}" cy="${y1 + ny / 2}" r="${r}" class="fino"/>` +
+            `<circle cx="${x2 + nx / 2}" cy="${y2 + ny / 2}" r="${r}" class="fino"/>`;
+    for (let i = 1; i <= tacos; i++) {
+      const t = i / (tacos + 1), px = x1 + dx * t, py = y1 + dy * t;
+      s += `<line x1="${px}" y1="${py}" x2="${px + ux * 4}" y2="${py + uy * 4}" class="fino"/>`;
+    }
+    if (producto) {
+      const angulo = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const paso = producto === "bloques" ? 15 : 9;
+      for (let d = 7; d < largo - 5; d += paso) {
+        const px = x1 + (dx * d) / largo, py = y1 + (dy * d) / largo;
+        s += producto === "bloques"
+          ? `<rect x="${px - 5}" y="${py - 6}" width="10" height="5.5" rx="1" class="producto" transform="rotate(${angulo} ${px} ${py})"/>`
+          : `<circle cx="${px + ux * 2.4}" cy="${py + uy * 2.4}" r="2" class="producto"/>`;
       }
     }
     return s;
   }
 
-  // Producto suelto (piezas redondas) sobre una cinta que está en y.
-  function fila(desde, hasta, y, paso = 9) {
-    let s = "";
-    for (let px = desde; px < hasta; px += paso) s += `<circle cx="${px}" cy="${y - 2.2}" r="2" class="producto"/>`;
-    return s;
-  }
-
-  // Producto en bloque (cajas o bandejas) sobre una cinta que está en y.
-  function filaBloques(desde, hasta, y) {
-    let s = "";
-    for (let px = desde; px + 10 <= hasta; px += 16) s += `<rect x="${px}" y="${y - 7}" width="10" height="6.5" rx="1" class="producto"/>`;
+  // Patas bajo una banda (la de arriba): una en cada x, con travesaño abajo y,
+  // si se pide, cruces de San Andrés entre cada par.
+  function patasBajo(x1, y1, x2, y2, xs, { cruz = false, grosor = 4, travesano = SUELO - 8 } = {}) {
+    const alto = (x) => y1 + ((y2 - y1) * (x - x1)) / (x2 - x1) + grosor;
+    let s = xs.map((x) => `<line x1="${x}" y1="${alto(x)}" x2="${x}" y2="${SUELO}"/>` + pie(x)).join("");
+    if (xs.length > 1) {
+      s += `<line x1="${xs[0]}" y1="${travesano}" x2="${xs[xs.length - 1]}" y2="${travesano}" class="fino"/>`;
+      if (cruz) {
+        for (let i = 0; i + 1 < xs.length; i++) {
+          const a = xs[i], b = xs[i + 1], ya = alto(a) + 3, yb = alto(b) + 3;
+          s += `<path d="M${a} ${ya} L${b} ${travesano} M${b} ${yb} L${a} ${travesano}" class="fino"/>`;
+        }
+      }
+    }
     return s;
   }
 
   // Zapata de una pata en el suelo.
   function pie(x) {
-    return `<line x1="${x - 5}" y1="${SUELO}" x2="${x + 5}" y2="${SUELO}"/>`;
+    return `<line x1="${x - 4}" y1="${SUELO}" x2="${x + 4}" y2="${SUELO}"/>`;
   }
 
-  // Patas cortas bajo algo que acaba en y.
+  // Patas rectas desde y hasta el suelo.
   function patas(y, ...xs) {
     return xs.map((x) => `<line x1="${x}" y1="${y}" x2="${x}" y2="${SUELO}"/>` + pie(x)).join("");
   }
 
-  // Cerramiento aislado: caja con remates arriba y abajo.
-  function cerramiento(x, y, ancho, alto) {
-    return `<rect x="${x}" y="${y}" width="${ancho}" height="${alto}" rx="4"/>` +
-           `<line x1="${x}" y1="${y + 10}" x2="${x + ancho}" y2="${y + 10}" class="fino"/>` +
-           `<line x1="${x}" y1="${y + alto - 10}" x2="${x + ancho}" y2="${y + alto - 10}" class="fino"/>`;
-  }
-
-  // Puerta de inspección con su tirador.
-  function puerta(x, y, alto = 64) {
-    return `<rect x="${x}" y="${y}" width="${Math.round(alto * 0.375)}" height="${alto}" rx="1.5"/>` +
-           `<line x1="${x + alto * 0.3}" y1="${y + alto * 0.44}" x2="${x + alto * 0.3}" y2="${y + alto * 0.56}"/>`;
-  }
-
-  // Ventilador visto de frente.
-  function ventilador(cx, cy, r) {
-    return `<circle cx="${cx}" cy="${cy}" r="${r}" class="fino"/><circle cx="${cx}" cy="${cy}" r="2.5"/>` +
-           `<path d="M${cx} ${cy - r + 2} L${cx} ${cy + r - 2} M${cx - r + 2} ${cy} L${cx + r - 2} ${cy}" class="fino"/>`;
-  }
-
-  // Remolino de aire con su flecha (centro cx, cy).
-  function remolino(cx, cy, r) {
-    return `<path d="M${cx + r} ${cy + r} A${r} ${r} 0 1 1 ${cx} ${cy - r}" class="fino"/>` +
-           `<path d="M${cx} ${cy - r} l-5 -3.5 M${cx} ${cy - r} l-5 3.5" class="fino"/>` +
-           `<path d="M${cx + r / 2} ${cy + r / 2} A${r / 2} ${r / 2} 0 1 1 ${cx} ${cy - r / 2}" class="fino"/>`;
-  }
-
-  // Cristales de hielo sobre el producto que sale congelado.
-  function hielo(x, y, n = 3) {
-    let s = "";
-    for (let i = 0; i < n; i++) {
-      const cx = x + i * 14;
-      s += `<path d="M${cx - 3} ${y - 3} L${cx + 3} ${y + 3} M${cx + 3} ${y - 3} L${cx - 3} ${y + 3} M${cx} ${y - 4} L${cx} ${y + 4}" class="fino"/>`;
+  // Ventilador axial visto de frente: aro, cubo y seis palas.
+  function helice(cx, cy, r) {
+    let s = `<circle cx="${cx}" cy="${cy}" r="${r}"/><circle cx="${cx}" cy="${cy}" r="${r * 0.22}" class="fino"/>`;
+    for (let k = 0; k < 6; k++) {
+      const a = ((k * 60 + 15) * Math.PI) / 180, c = Math.cos(a), sn = Math.sin(a);
+      s += `<line x1="${cx + c * r * 0.22}" y1="${cy + sn * r * 0.22}" x2="${cx + c * (r - 1.2)}" y2="${cy + sn * (r - 1.2)}" class="fino"/>`;
     }
     return s;
   }
 
-  // Cinta inclinada de (x1, y1) a (x2, y2), con paletas y producto si se pide.
-  function rampa(x1, y1, x2, y2, { paletas = 0, producto = true } = {}) {
-    const dx = x2 - x1, dy = y2 - y1, largo = Math.hypot(dx, dy);
-    const nx = (dy / largo) * 7, ny = (-dx / largo) * 7;   // grosor de la cinta, hacia abajo
-    let s = `<path d="M${x1} ${y1} L${x2} ${y2} M${x1 - nx} ${y1 - ny} L${x2 - nx} ${y2 - ny}"/>` +
-            `<line x1="${x1}" y1="${y1}" x2="${x1 - nx}" y2="${y1 - ny}"/><line x1="${x2}" y1="${y2}" x2="${x2 - nx}" y2="${y2 - ny}"/>`;
-    for (let i = 1; i <= paletas; i++) {
-      const t = i / (paletas + 1), px = x1 + dx * t, py = y1 + dy * t;
-      s += `<line x1="${px}" y1="${py}" x2="${px + nx * 0.55}" y2="${py + ny * 0.55}" class="fino"/>`;
-    }
-    if (producto) {
-      for (let t = 0.12; t < 0.9; t += 0.13) s += `<circle cx="${x1 + dx * t + nx * 0.35}" cy="${y1 + dy * t + ny * 0.35}" r="2" class="producto"/>`;
-    }
+  // Ventilador de techo visto de lado: virola sobre el plenum (en y) y su
+  // rejilla en cono encima.
+  function cono(cx, y, ancho) {
+    const a = ancho / 2, alto = ancho * 0.7;
+    return `<rect x="${cx - a}" y="${y - 4}" width="${ancho}" height="4" rx="0.8"/>` +
+           `<path d="M${cx - a * 0.9} ${y - 4} L${cx - a * 0.55} ${y - 4 - alto} H${cx + a * 0.55} L${cx + a * 0.9} ${y - 4}" class="fino"/>`;
+  }
+
+  // Rejilla de lamas (el equipo de frío del armario de la glaseadora).
+  function rejilla(x, y, ancho, alto) {
+    let s = `<rect x="${x}" y="${y}" width="${ancho}" height="${alto}" rx="1" class="fino"/>`;
+    for (let ly = y + 3; ly < y + alto - 1; ly += 3) s += `<line x1="${x + 2}" y1="${ly}" x2="${x + ancho - 2}" y2="${ly}" class="fino"/>`;
     return s;
   }
 
-  // Glaseadora: balsa con cinta que sale en rampa y pórtico de duchas (x..x+140).
-  function glaseadora(x) {
-    let s = `<rect x="${x + 14}" y="76" width="110" height="36" rx="2"/>`;
-    for (const y of [84, 90, 96, 102]) s += `<line x1="${x + 20}" y1="${y}" x2="${x + 46}" y2="${y}" class="fino"/>`;
-    s += patas(112, x + 22, x + 116) +
-         `<path d="M${x} 70 L${x + 80} 70 L${x + 136} 48"/>` +
-         `<path d="M${x} 76 L${x + 82} 76 L${x + 138} 54" class="fino"/>` +
-         `<circle cx="${x + 3}" cy="73" r="3"/><circle cx="${x + 135}" cy="51" r="3"/>` +
-         fila(x + 10, x + 78, 70) +
-         `<path d="M${x + 50} 70 V22 H${x + 96} V70"/>` +
-         `<rect x="${x + 102}" y="16" width="14" height="22" rx="1.5"/><line x1="${x + 96}" y1="26" x2="${x + 102}" y2="26" class="fino"/>`;
-    for (const cx of [x + 60, x + 73, x + 86]) {
-      s += `<path d="M${cx} 28 v5 M${cx} 39 v5 M${cx} 50 v5" class="fino"/>`;   // duchas de agua
-    }
-    return s;
+  // Bomba centrífuga vista de lado.
+  function bomba(cx, cy, r) {
+    return `<circle cx="${cx}" cy="${cy}" r="${r}"/><circle cx="${cx}" cy="${cy}" r="${r * 0.3}" class="fino"/>`;
+  }
+
+  // Ducha de agua: tubo atravesado sobre la cinta, con su soporte y el chorro.
+  function ducha(x, y) {
+    return `<circle cx="${x}" cy="${y}" r="2.2"/>` +
+           `<path d="M${x - 3} ${y + 5} l-1.5 4 M${x} ${y + 5} v4 M${x + 3} ${y + 5} l1.5 4" class="fino"/>`;
+  }
+
+  // Motor eléctrico visto de lado (círculo con su eje).
+  function motor(cx, cy, r = 4.5) {
+    return `<circle cx="${cx}" cy="${cy}" r="${r}"/><circle cx="${cx}" cy="${cy}" r="1.2" class="fino"/>`;
   }
 
   // Piezas de la línea Cyclone IQF (200 × 140) -----------------------------------
 
-  // Tolva: depósito de agua y elevador de paletas que sube el producto.
+  // Tolva: balsa de agua con el producto y elevador de tacos que lo sube y lo
+  // suelta por la tolva de descarga de arriba a la derecha.
   function tolva() {
-    return `<path d="M76 72 H194 L186 110 H84 Z"/><line x1="80" y1="82" x2="190" y2="82" class="fino"/>` +
-           patas(110, 92, 178) +
-           rampa(118, 96, 36, 22, { paletas: 7 }) +
-           `<path d="M36 22 L22 28 V40"/><circle cx="44" cy="15" r="4.5"/>` +
-           patas(42, 58);
+    let s = `<path d="M4 66 H136 V72 L128 93 H100 V116 H21 L6 72 Z"/>` +
+            `<path d="M12 76 q4 -2.4 8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0 t8 0" class="fino"/>` +
+            `<line x1="21" y1="93" x2="100" y2="93" class="fino"/>`;
+    for (const x of [30, 46, 62, 78, 94]) s += `<circle cx="${x}" cy="${82 + (x % 3)}" r="2" class="producto"/>`;
+    s += patas(116, 24) +
+         `<path d="M120 72 L146 ${SUELO}" />` + pie(146) +
+         banda(104, 82, 142, 12, { grosor: 8, tacos: 6, producto: "suelto" }) +
+         banda(142, 12, 174, 12, { grosor: 8 }) +
+         motor(166, 27) +
+         `<path d="M174 9 H184 L198 46 L190 48 L177 22" />`;
+    return s;
   }
 
-  // Cinta de entrada: mesa con cinta y motor en la punta.
+  // Cinta de entrada: mesa alta de una sola cinta, con el motorreductor colgado
+  // en la punta de entrada.
   function cintaEntrada() {
-    return cinta(14, 64, 172) + `<circle cx="182" cy="80" r="5"/><line x1="182" y1="70" x2="182" y2="75" class="fino"/>`;
+    return banda(8, 32, 194, 32, { producto: "suelto", grosor: 7 }) +
+           `<rect x="2" y="39" width="12" height="9" rx="1.5"/><rect x="4" y="48" width="8" height="20" rx="2"/>` +
+           patasBajo(8, 32, 194, 32, [30, 163], { cruz: true, grosor: 7, travesano: 100 });
   }
 
-  // Túnel Cyclone IQF: el aire hace remolinos que congelan el producto suelto.
+  // Túnel Cyclone IQF: cámara larga y baja; dentro, el plenum con sus 8
+  // ventiladores de techo y la cinta, que baja un escalón a media cámara.
   function cycloneTunel() {
-    let s = cerramiento(16, 24, 168, 94) + puerta(26, 40) + patas(118, 26, 174) +
-            `<line x1="52" y1="98" x2="182" y2="98" class="fino"/>` + fila(58, 178, 98) +
-            remolino(102, 62, 18) + remolino(150, 62, 18) +
-            `<rect x="0" y="94" width="16" height="5" rx="1.5"/><rect x="184" y="94" width="16" height="5" rx="1.5"/>`;
+    let s = `<rect x="12" y="66" width="178" height="56" rx="2.5"/>` +
+            `<rect x="26" y="87" width="162" height="12" rx="1" class="fino"/>` +
+            `<line x1="101" y1="87" x2="101" y2="99" class="fino"/>`;
+    for (const cx of [36, 54, 72, 90, 112, 130, 148, 166]) s += cono(cx, 87, 12);
+    for (const x of [40, 80, 122, 162]) s += `<line x1="${x}" y1="${x < 100 ? 106 : 111}" x2="${x}" y2="117" class="fino"/>`;
+    s += `<line x1="14" y1="117" x2="188" y2="117" class="fino"/>` +
+         banda(2, 102, 104, 102, { producto: "suelto", grosor: 3 }) +
+         banda(98, 107, 198, 107, { producto: "suelto", grosor: 3 });
     return s;
   }
 
-  // Cinta intermedia: glaseadora entre el túnel y el secado.
+  // Cinta intermedia: glaseadora. Armario con el equipo de frío y la bomba;
+  // encima, la cinta pasa bajo dos duchas, sube bajo el pórtico y descarga por
+  // la derecha.
   function cintaIntermedia() {
-    return glaseadora(30);
+    return `<rect x="15" y="72" width="129" height="44" rx="1.5"/>` + patas(116, 18, 141) +
+           rejilla(20, 90, 68, 24) + `<line x1="92" y1="76" x2="92" y2="116" class="fino"/>` + bomba(103, 103, 5) +
+           banda(18, 68, 100, 68, { producto: "suelto", grosor: 3 }) + ducha(42, 55) + ducha(70, 55) +
+           banda(100, 68, 134, 48, { producto: "suelto", grosor: 3 }) + banda(134, 48, 170, 48, { producto: "suelto", grosor: 3 }) +
+           `<path d="M117 72 V6 H135 V72" /><rect x="121" y="14" width="12" height="30" rx="1" class="fino"/>` +
+           motor(164, 59) + `<path d="M170 46 H177 L185 73 L178 76 Z" />`;
   }
 
-  // Túnel de secado: cinta bajo una fila de ventiladores.
+  // Túnel de secado: cámara más corta y alta; dentro, el plenum con 4
+  // ventiladores de techo encima de la cinta.
   function secado() {
-    let s = cerramiento(16, 34, 168, 84) + puerta(26, 46, 56) + patas(118, 26, 174) +
-            `<line x1="54" y1="100" x2="182" y2="100" class="fino"/>` + fila(60, 178, 100);
-    for (const cx of [72, 100, 128, 156]) s += ventilador(cx, 64, 10);
-    s += `<rect x="0" y="96" width="16" height="5" rx="1.5"/><rect x="184" y="96" width="16" height="5" rx="1.5"/>`;
+    let s = `<rect x="20" y="46" width="170" height="76" rx="2.5"/>` +
+            `<rect x="50" y="68" width="110" height="22" rx="1" class="fino"/>`;
+    for (const cx of [65, 91, 117, 143]) s += cono(cx, 68, 17);
+    for (const x of [60, 84, 108, 132, 156]) s += `<line x1="${x}" y1="99" x2="${x}" y2="117" class="fino"/>`;
+    s += `<line x1="22" y1="117" x2="188" y2="117" class="fino"/>` +
+         banda(4, 96, 196, 96, { producto: "suelto", grosor: 3 });
     return s;
   }
 
-  // Cinta de salida: segunda glaseadora y cinta que saca el producto glaseado.
+  // Cinta de salida: segunda glaseadora, más corta; al final, la cinta baja y
+  // llena la caja que espera en su mesa.
   function cintaSalida() {
-    return glaseadora(0) + cinta(140, 84, 58, { producto: false }) + hielo(152, 76, 3);
+    return `<rect x="12" y="75" width="98" height="43" rx="1.5"/>` + patas(118, 15, 107) +
+           rejilla(17, 94, 47, 22) + `<line x1="69" y1="79" x2="69" y2="118" class="fino"/>` +
+           bomba(78, 106, 4.5) + `<circle cx="99" cy="99" r="6.5" class="fino"/>` +
+           banda(14, 71, 68, 71, { producto: "suelto", grosor: 3 }) + ducha(36, 58) + ducha(56, 58) +
+           banda(68, 71, 100, 50, { producto: "suelto", grosor: 3 }) + banda(100, 50, 140, 46, { producto: "suelto", grosor: 3 }) +
+           `<path d="M82 75 V8 H103 V75" /><rect x="85" y="15" width="13" height="31" rx="1" class="fino"/>` +
+           banda(140, 46, 164, 70, { producto: "suelto", grosor: 3 }) + motor(150, 38) + patasBajo(140, 46, 164, 70, [156], { grosor: 3 }) +
+           // la caja de cartón, con las solapas abiertas, sobre su mesa
+           `<path d="M168 63 V80 H190 V63 M168 63 L162 57 M190 63 L196 57" />` +
+           `<line x1="164" y1="80" x2="194" y2="80" />` + patas(80, 166, 192);
   }
 
-  // Cinta final: elevador hasta la plataforma de la pesadora, con su escalera.
+  // Cinta final: elevador en Z que sube a la plataforma; arriba, la máquina con
+  // su fila de cangilones y el visor, y la cinta de recogida que baja por la
+  // derecha hasta la cinta de salida. Escalera de acceso a la izquierda.
   function cintaFinal() {
-    let s = rampa(10, 108, 74, 32, { paletas: 5 }) + patas(88, 32) +
-            `<rect x="74" y="54" width="78" height="4" rx="1"/><path d="M74 54 V40 H152 V54" class="fino"/>` +
-            `<path d="M100 10 H124 L118 24 H106 Z"/><rect x="104" y="24" width="16" height="24" rx="2"/>` +
-            `<line x1="112" y1="48" x2="112" y2="54" class="fino"/>` +
-            patas(58, 80, 146) +
-            `<path d="M152 58 L190 126"/>`;
+    let s = banda(3, 90, 20, 90, { producto: "suelto", grosor: 4 }) +
+            banda(20, 90, 82, 38, { producto: "suelto", grosor: 4, tacos: 7 }) +
+            banda(82, 38, 102, 38, { grosor: 4 }) +
+            patas(94, 8) + patas(70, 46) +
+            // plataforma con barandilla
+            `<line x1="88" y1="70" x2="174" y2="70" /><line x1="88" y1="73" x2="174" y2="73" class="fino"/>` +
+            `<path d="M90 70 V45 H174 V70 M131 45 V70" class="fino"/>` +
+            patas(73, 104, 168) + `<line x1="104" y1="106" x2="168" y2="106" class="fino"/>` +
+            `<path d="M104 78 L168 106 M168 78 L104 106" class="fino"/>` +
+            // la máquina: cuerpo, cangilones y visor
+            `<rect x="105" y="34" width="62" height="12" rx="1.5"/>` +
+            `<path d="M135 34 V30" class="fino"/><rect x="129" y="23" width="12" height="7" rx="1"/>` +
+            banda(100, 60, 178, 60, { grosor: 3 }) +
+            `<path d="M178 58 H186 V84 H180" class="fino"/>`;
+    for (let x = 108; x < 164; x += 8) s += `<path d="M${x} 46 L${x + 1} 54 H${x + 6} L${x + 7} 46" class="fino"/>`;
+    // escalera hasta la plataforma
+    s += `<line x1="46" y1="${SUELO}" x2="90" y2="72" />`;
     for (let i = 1; i < 7; i++) {
-      const sx = 152 + (38 * i) / 7, sy = 58 + (68 * i) / 7;
-      s += `<line x1="${sx}" y1="${sy}" x2="${sx + 9}" y2="${sy}" class="fino"/>`;
+      const ex = 46 + (44 * i) / 7, ey = SUELO - (54 * i) / 7;
+      s += `<line x1="${ex}" y1="${ey}" x2="${ex + 7}" y2="${ey}" class="fino"/>`;
     }
-    s += `<line x1="86" y1="104" x2="140" y2="104"/><line x1="86" y1="108" x2="140" y2="108" class="fino"/>`;
-    for (const bx of [92, 106, 120]) s += `<rect x="${bx}" y="95" width="8" height="9" rx="1.5" class="producto"/>`;   // bolsas
+    // cinta de salida
+    s += banda(174, 84, 198, 104, { producto: "suelto", grosor: 3 }) + patasBajo(174, 84, 198, 104, [180, 196], { grosor: 3 });
     return s;
   }
 
   // Túneles enteros (400 × 140) ---------------------------------------------------
 
-  // Spiroblow: entra abajo, sube en espiral por el tambor y sale arriba; al
-  // lado, los evaporadores.
+  // Spiroblow: cámara alta; dentro, el tambor con la cinta en espiral (entra
+  // abajo y sale arriba, las dos por la izquierda) y, a su derecha, el
+  // evaporador: la batería de tubos y su columna de ventiladores.
   function spiroblow() {
-    let s = cinta(0, 100, 56) + cerramiento(56, 8, 270, 114) + puerta(68, 46) +
-            `<rect x="108" y="24" width="134" height="86" rx="8" class="fino"/>`;
-    for (let y = 30; y <= 102; y += 8) s += `<path d="M116 ${y + 4} Q175 ${y - 4} 234 ${y + 4}" class="fino"/>`;
-    s += `<line x1="175" y1="24" x2="175" y2="110" class="fino"/>` +
-         `<rect x="256" y="30" width="58" height="78" rx="3"/>` +
-         ventilador(285, 50, 13) + ventilador(285, 88, 13) +
-         patas(122, 70, 312) + cinta(326, 30, 70, { producto: false }) + hielo(338, 22);
+    let s = `<rect x="96" y="22" width="208" height="100" rx="3"/>` +
+            `<line x1="98" y1="112" x2="302" y2="112" class="fino"/>` +
+            // tambor con la espiral
+            `<path d="M142 30 V100 M222 30 V100" />` +
+            `<ellipse cx="182" cy="30" rx="40" ry="4.5" />` +
+            `<path d="M142 100 Q182 105 222 100" />`;
+    for (let y = 36; y <= 95; y += 5) s += `<path d="M142 ${y} Q182 ${y + 4.5} 222 ${y}" class="fino"/>`;
+    s += `<path d="M182 25.5 V18 M164 28 L182 18 L200 28" class="fino"/><path d="M148 102 V112 M216 102 V112" class="fino"/>` +
+         // pórtico de entrada y salida, con la tolva de la salida
+         `<path d="M120 112 V30 M134 112 V30" class="fino"/><path d="M118 34 H130 L124 54 Z" class="fino"/>` +
+         banda(70, 28, 142, 28, { producto: "suelto", grosor: 3 }) +
+         banda(70, 96, 142, 96, { producto: "suelto", grosor: 3 }) +
+         // evaporador: batería de tubos y ventiladores
+         `<rect x="236" y="30" width="58" height="80" rx="1.5"/>` +
+         `<line x1="256" y1="30" x2="256" y2="110" class="fino"/>`;
+    for (let y = 35; y < 108; y += 4) s += `<line x1="239" y1="${y}" x2="253" y2="${y}" class="fino"/>`;
+    for (const cy of [44, 70, 96]) s += helice(275, cy, 10.5);
     return s;
   }
 
-  // Snow Storm: túnel largo y bajo, con la cinta que lo cruza y una fila de
-  // ventiladores encima. La IQF congela producto suelto; la Bloque, en bloques.
-  function snowstorm({ bloques = false } = {}) {
-    let s = cinta(0, 86, 58, { bloques }) + cerramiento(58, 30, 284, 90);
-    for (let i = 0; i < 7; i++) s += ventilador(90 + i * 36, 62, 12);
-    s += `<line x1="58" y1="88" x2="342" y2="88" class="fino"/><line x1="58" y1="94" x2="342" y2="94" class="fino"/>` +
-         (bloques ? filaBloques(66, 336, 88) : fila(66, 336, 88)) +
-         patas(120, 72, 328) + cinta(342, 86, 56, { producto: false });
-    s += bloques
-      ? `<rect x="352" y="72" width="12" height="7" rx="1" class="producto"/><rect x="368" y="72" width="12" height="7" rx="1" class="producto"/>` +
-        `<rect x="360" y="64" width="12" height="7" rx="1" class="producto"/>` + hielo(358, 56, 2)
-      : hielo(354, 78);
+  // Snow Storm: cámara larga con los evaporadores arriba (dos grupos de 4
+  // ventiladores) y dos pisos de cinta debajo; entra por una mesa alta a la
+  // izquierda.
+  //   - IQF: producto suelto; sale por la derecha, abajo, por una cinta que sube.
+  //   - Bloque: producto en bloques; da la vuelta dentro (cabezal a la derecha),
+  //     sale por la izquierda, abajo, y vuelve por delante por una línea de
+  //     cintas con una máquina en medio.
+  function camaraSnowStorm(tipo, { pilares = true } = {}) {
+    let s = `<rect x="86" y="30" width="258" height="92" rx="3"/>` +
+            `<path d="M110 64 V46 Q110 37 119 37 H322 V64 Z" class="fino"/>` +
+            `<line x1="215" y1="37" x2="215" y2="64" class="fino"/>`;
+    for (const cx of [128, 152, 176, 200, 230, 254, 278, 302]) s += helice(cx, 50.5, 10);
+    if (pilares) {
+      for (const x of [118, 166, 214, 262, 310]) s += `<line x1="${x}" y1="64" x2="${x}" y2="112" class="fino"/>`;
+      s += `<line x1="90" y1="112" x2="340" y2="112" class="fino"/>`;
+    }
+    s += banda(92, 70, 334, 70, { producto: tipo }) + banda(98, 86, 340, 86, { producto: tipo });
+    for (const x of [98, 215, 332]) s += `<line x1="${x}" y1="122" x2="${x}" y2="${SUELO}"/>` + pie(x);
     return s;
+  }
+
+  // Mesa alta de entrada (izquierda), con su cuadro de mando.
+  function entradaSnowStorm(tipo) {
+    return `<rect x="4" y="51" width="9" height="13" rx="1"/>` +
+           banda(13, 59, 88, 64, { producto: tipo }) +
+           patasBajo(13, 59, 88, 64, [22, 76], { cruz: true });
+  }
+
+  function snowstormIqf() {
+    return entradaSnowStorm("suelto") + camaraSnowStorm("suelto") +
+           `<rect x="344" y="82" width="12" height="16" rx="1.5"/><circle cx="350" cy="90" r="2.5" class="fino"/>` +
+           banda(356, 94, 394, 86, { producto: "suelto" }) +
+           patasBajo(356, 94, 394, 86, [364, 388], { cruz: true });
+  }
+
+  function snowstormBloque() {
+    return entradaSnowStorm("bloques") + camaraSnowStorm("bloques", { pilares: false }) +
+           // cabezal de la derecha: pasa los bloques del piso de arriba al de abajo
+           `<rect x="344" y="66" width="12" height="26" rx="1.5"/><circle cx="350" cy="79" r="2.5" class="fino"/>` +
+           // línea de delante: baja hasta la máquina, la cruza y sigue hasta el final
+           banda(82, 97, 190, 104, { producto: "bloques" }) + patasBajo(82, 97, 190, 104, [92, 182]) +
+           `<rect x="190" y="108" width="78" height="14" rx="1.5"/>` + banda(190, 104, 268, 104, { producto: "bloques" }) +
+           `<path d="M222 104 V95 H230 V104 M240 104 V95 H248 V104" class="fino"/>` +
+           `<line x1="196" y1="122" x2="196" y2="${SUELO}"/><line x1="262" y1="122" x2="262" y2="${SUELO}"/>` + pie(196) + pie(262) +
+           banda(268, 104, 350, 113, { producto: "bloques" }) + patasBajo(268, 104, 350, 113, [278, 342]) +
+           banda(350, 113, 370, 100) + patasBajo(350, 113, 370, 100, [366]) +
+           `<rect x="376" y="96" width="8" height="12" rx="1"/>`;
   }
 
   const DIBUJOS = {
     tolva: [200, tolva], cinta_entrada: [200, cintaEntrada], cyclone: [200, cycloneTunel],
     cinta_intermedia: [200, cintaIntermedia], secado: [200, secado], cinta_salida: [200, cintaSalida],
     cinta_final: [200, cintaFinal],
-    spiroblow: [400, spiroblow], snowstorm_iqf: [400, () => snowstorm()], snowstorm_bloque: [400, () => snowstorm({ bloques: true })]
+    spiroblow: [400, spiroblow], snowstorm_iqf: [400, snowstormIqf], snowstorm_bloque: [400, snowstormBloque]
   };
 
   class Planta {
