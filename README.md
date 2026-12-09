@@ -29,6 +29,7 @@ js/
   puntos.js             menú de vídeos: título, texto y vídeos de cada uno
   puntos-posiciones.js  (ya no lo usa la web) dónde estaba cada punto en cada foto, de cuando los vídeos eran botones sobre la máquina
   visor360.js           visor 360° con capas · planta.js (menú de túneles de abajo) · app.js
+  precarga.js           baja en segundo plano las capas y máquinas que aún no se han visto (salen al momento al tocarlas)
   sin-conexion.js       botón "Descargar para usar sin conexión"
 assets/
   maquinas/<máquina>/<capa>/web/   fotos optimizadas en WebP (grande/ y movil/)
@@ -68,7 +69,7 @@ El túnel Cyclone IQF y el secado tienen tres pasadas: `exterior` (cerramiento),
 
 Menú fijo **"Vídeos"** con una fila por vídeo (numerada). En pantalla ancha es una tarjeta arriba a la derecha del visor, siempre a la vista: la máquina se encuadra a su izquierda, y al elegir una fila el vídeo (que se repite sin sonido) y su explicación se despliegan dentro de la tarjeta; se cierra volviendo a tocar la fila o con Esc. En pantallas estrechas (móvil, tablet, pantalla vertical de feria) el menú va debajo del visor y el vídeo sube desde abajo. Si hay vídeo de varios productos (marisco, frutas y verduras, carnes y pollo) se elige con los botones de debajo del vídeo, y el elegido se mantiene al pasar a otro vídeo. Las máquinas sin vídeos no llevan menú. El criterio de "pantalla ancha" (1240 px de ancho y 561 de alto) es el mismo en `css/estilos.css` y `MENU_LATERAL` de `js/app.js`.
 
-De momento solo tienen vídeos las piezas de la **línea Cyclone IQF**, que es de la que hay vídeos. Los textos salen de los rótulos de los vídeos.
+Tienen vídeos las piezas de la **línea Cyclone IQF** y el **Spiroblow**; las Snow Storm, no. Los textos salen de los rótulos de los vídeos. Los del Spiroblow son tramos de su vídeo promocional (`Imports/SPIROBLOW/video/`, cortados por los marcadores del Blender en `clips/`) y no son de un producto, así que no llevan los botones de producto.
 
 Los vídeos eran antes botones numerados sobre la máquina que seguían el giro del 360°, pero encajarlos bien en cada foto era difícil y se cambió por este menú. Los datos de posición y sus herramientas (`js/puntos-posiciones.js`, `herramientas/puntos/`) se han dejado por si hicieran falta, pero la web ya no los usa.
 
@@ -77,7 +78,7 @@ Los vídeos eran antes botones numerados sobre la máquina que seguían el giro 
   ```bash
   ffmpeg -nostdin -i original.mp4 -an -c:v libx264 -preset slow -crf 28 -vf scale=-2:720 -g 25 -pix_fmt yuv420p -movflags +faststart assets/videos/nombre.mp4
   ```
-  Si cambias un vídeo, sube `VERSION_VIDEOS` en `js/puntos.js`. Los vídeos se guardan para usar sin conexión con el mismo botón que las fotos (unos 65 MB más).
+  Si cambias un vídeo, sube `VERSION_VIDEOS` en `js/puntos.js`. Los vídeos se guardan para usar sin conexión con el mismo botón que las fotos (unos 84 MB más).
 
 ## Fotos originales (no están en el repositorio)
 
@@ -99,7 +100,7 @@ Los renders originales (PNG) **no se suben a GitHub**: la web solo usa las copia
 ## Pendiente de Palinox
 
 - **Logo oficial**: `assets/logo/logo-blanco.webp` es una reconstrucción provisional hecha a partir del mockup (`herramientas/crear_marca.py`). Sustitúyelo por el logo oficial en blanco con fondo transparente.
-- **Vídeos del Spiroblow y las Snow Storm**: no hay, así que esas máquinas no llevan menú de vídeos. Con vídeos (y su texto) se añaden como se explica en *Vídeos de la máquina*.
+- **Vídeos de las Snow Storm**: no hay, así que esas máquinas no llevan menú de vídeos. Con vídeos (y su texto) se añaden como se explica en *Vídeos de la máquina*.
 - **Textos de las fichas**: la ficha del Spiroblow (`js/info-maquinas.js`) es un texto provisional y el resto de máquinas no tiene. Poner los Word oficiales en `textos/` y ejecutar `python herramientas/textos_maquinas.py`.
 
 ## Publicar

@@ -181,13 +181,12 @@
             <div class="punto-panel__cuerpo" id="punto-cuerpo">
               <div class="punto-panel__video" id="punto-video-caja">
                 <video id="punto-video" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-label="Vídeo de la máquina"></video>
+                <button class="punto-panel__ampliar" id="punto-ampliar" type="button" aria-haspopup="dialog" aria-controls="video-grande" aria-label="Ver en grande" title="Ver en grande">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></svg>
+                </button>
               </div>
               <div class="punto-panel__productos" id="punto-productos" aria-label="Producto"></div>
               <p class="punto-panel__texto" id="punto-texto"></p>
-              <button class="btn-pildora punto-panel__detalles" id="punto-detalles" type="button" aria-haspopup="dialog" aria-controls="ficha" hidden>
-                <svg class="btn-pildora__icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.1"/></svg>
-                <span>Detalles de máquina</span>
-              </button>
             </div>
           </section>
         </section>
@@ -203,6 +202,15 @@
     </section>
 
   </div>
+
+  <!-- Vídeo en grande: el botón de la esquina del vídeo pasa aquí el mismo <video> del
+       panel, a casi toda la pantalla (ver js/app.js). -->
+  <dialog class="video-grande" id="video-grande" aria-label="Vídeo en grande">
+    <div class="video-grande__caja" id="video-grande-caja"></div>
+    <button class="btn-circulo video-grande__cerrar" id="video-grande-cerrar" type="button" aria-label="Cerrar el vídeo en grande" title="Cerrar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </dialog>
 
   <!-- Ficha de la máquina: se abre con "Detalles de máquina" (ver js/app.js).
        Los textos salen de js/info-maquinas.js. -->
@@ -229,6 +237,7 @@
   <script src="js/puntos.js"></script>
   <script src="js/visor360.js"></script>
   <script src="js/planta.js"></script>
+  <script src="js/precarga.js"></script>
   <script src="js/app.js"></script>
   <script src="js/sin-conexion.js"></script>
   <script>

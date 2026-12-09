@@ -4,9 +4,10 @@
 // - La app (html, css, js, logo, fuente) se guarda al instalar. Al abrirla se
 //   pide a la red la versión nueva, pero si la red no contesta en 3 segundos
 //   se usa la copia guardada: así no se queda en blanco con internet lento.
-// - Las fotos de las máquinas se guardan la primera vez que se ven, o todas a
-//   la vez con el botón "Descargar para usar sin conexión". Llevan ?v=<versión>,
-//   así que si se regeneran se descargan de nuevo.
+// - Las fotos de las máquinas se guardan la primera vez que se piden: al verlas,
+//   al bajarlas en segundo plano (js/precarga.js) o todas a la vez con el botón
+//   "Descargar para usar sin conexión". Llevan ?v=<versión>, así que si se
+//   regeneran se descargan de nuevo.
 // - Los vídeos de los puntos de interés solo se guardan con ese botón (el
 //   navegador los pide a trozos y un trozo no se puede guardar). Guardados, se
 //   sirven a trozos desde la copia; si no, van directos a la red.
@@ -30,6 +31,7 @@ const ARCHIVOS_APP = [
   "js/puntos.js",
   "js/visor360.js",
   "js/planta.js",
+  "js/precarga.js",
   "js/sin-conexion.js",
   "js/app.js",
   "assets/logo/logo-blanco.webp",

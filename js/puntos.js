@@ -5,10 +5,11 @@
 //   punto   → número del punto en herramientas/puntos/marcas.json, de donde sale
 //             su posición en cada foto (js/puntos-posiciones.js)
 //   titulo  → título del panel
-//   texto   → (opcional) explicación
+//   texto   → (opcional) explicación; "\n" hace un salto de línea (listas)
 //   videos  → uno por producto, en assets/videos/: el panel deja elegir el
 //             producto si hay más de uno. desde / hasta: el trozo del vídeo que
-//             se repite, en segundos (sin "hasta": hasta el final).
+//             se repite, en segundos (sin "hasta": hasta el final). Sin
+//             "producto" (vídeos que no son de un producto) no salen los botones.
 //
 // Para añadir un punto: márcalo en herramientas/puntos/marcas.json, ejecuta
 // python herramientas/puntos/puntos.py y añádelo aquí. Los vídeos, en MP4 H.264
@@ -123,6 +124,58 @@ window.PUNTOS = {
       videos: [
         { producto: "Carnes y pollo", archivo: "carnes_final.mp4", desde: 0 }
       ]
+    }
+  ],
+  // Spiroblow: tramos del vídeo promocional (Imports/SPIROBLOW/video/clips), con
+  // los textos de sus rótulos.
+  "08_spiroblow": [
+    {
+      punto: "1",
+      titulo: "Ancho de banda",
+      texto: "Máxima eficiencia multiproducto. La velocidad regulable ofrece versatilidad y optimiza la inversión en planta.",
+      videos: [{ archivo: "spiroblow_03_ancho_de_banda.mp4", desde: 0 }]
+    },
+    {
+      punto: "2",
+      titulo: "Eficiencia total para piezas grandes y bloques",
+      texto: "Alta eficiencia para piezas grandes y bloques. Su amplia banda garantiza un tratamiento uniforme y eficaz.",
+      videos: [{ archivo: "spiroblow_04_eficiencia_piezas_grandes.mp4", desde: 0 }]
+    },
+    {
+      punto: "3",
+      titulo: "Evaporadores y canalización de aire",
+      texto: "Evaporadores de alta eficiencia energética, resistentes y compatibles con los principales refrigerantes. Con potencias personalizadas, aseguran rendimiento estable y ajuste preciso en cada proyecto.",
+      videos: [{ archivo: "spiroblow_05_evaporadores.mp4", desde: 0 }]
+    },
+    {
+      punto: "4",
+      titulo: "Diseño compacto optimizado",
+      texto: "Diseño compacto y autoportante, fácil de instalar sin obras. Su arquitectura robusta garantiza estabilidad y fiabilidad en entornos exigentes. Incluye el contenedor isotérmico PALIgloo®, con materiales de última generación que maximizan aislamiento, reducen pérdidas energéticas y aumentan la durabilidad. Esta integración asegura rendimiento constante, protege la estructura y garantiza operación eficiente a largo plazo.",
+      videos: [{ archivo: "spiroblow_06_diseno_compacto.mp4", desde: 0 }]
+    },
+    {
+      punto: "5",
+      titulo: "Mantenimiento y limpieza",
+      texto: "Incluye difusores CIP y opciones de higienización avanzadas. Su diseño permite un acceso seguro y práctico para mantenimiento incluso en producción intensiva.",
+      videos: [{ archivo: "spiroblow_08_mantenimiento_cip.mp4", desde: 0 }]
+    },
+    {
+      punto: "6",
+      titulo: "Ventajas destacadas",
+      texto: "Footprint mínimo\nAlta eficiencia multiproducto con piezas grandes y bloques\nEvaporadores y canalización del aire\nDiseño compacto optimizado\nMantenimiento y limpieza",
+      videos: [{ archivo: "spiroblow_09_ventajas_destacadas.mp4", desde: 0 }]
+    },
+    {
+      punto: "7",
+      titulo: "Aplicaciones principales",
+      texto: "Pescados y mariscos\nCarnes y aves\nFrutas y vegetales\nPanadería y otros\nReady-to-Eat-Meals",
+      videos: [{ archivo: "spiroblow_10_aplicaciones_principales.mp4", desde: 0 }]
+    },
+    {
+      punto: "8",
+      titulo: "Integración y personalización",
+      texto: "Cada túnel se adapta a las necesidades del cliente: entrada y salida de accesos customizable, espiral, ancho de banda, altura, boca y potencia son configurables, garantizando eficiencia y capacidad óptima en cualquier espacio. Se integra perfectamente con equipos Palinox, permitiendo líneas completas y modulables. Secadores, glaseadoras, cintas y otros módulos crean soluciones llave en mano que optimizan el flujo de producción.",
+      videos: [{ archivo: "spiroblow_11_integracion_personalizacion.mp4", desde: 0 }]
     }
   ]
 };

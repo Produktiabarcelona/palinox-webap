@@ -41,6 +41,7 @@
       this.total = 0;
       this.encuadre = null;     // rectángulo de la máquina en píxeles de la foto
       this.carga = 0;           // identificador de la máquina en curso, para cancelar
+      this.cargasEnCurso = 0;   // capas cargándose ahora mismo
       this.auto = false;
       this.ultimoAuto = 0;
       this.ultimoPaso = 0;
@@ -119,8 +120,15 @@
           this.pedirDibujo();
         }
       };
-      capa.carga = Promise.all(Array.from({ length: Math.min(CARGAS_SIMULTANEAS, capa.total) }, trabajador));
+      this.cargasEnCurso++;
+      capa.carga = Promise.all(Array.from({ length: Math.min(CARGAS_SIMULTANEAS, capa.total) }, trabajador))
+        .finally(() => { this.cargasEnCurso--; });
       return capa.carga;
+    }
+
+    // ¿Está cargando fotos que se han pedido? (la precarga, js/precarga.js, espera)
+    ocupado() {
+      return this.cargasEnCurso > 0;
     }
 
     // Abre una foto ya descomprimida. Si está guardada para usar sin conexión

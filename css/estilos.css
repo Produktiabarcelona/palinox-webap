@@ -870,6 +870,51 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   animation: spin 0.8s linear infinite;
 }
 .punto-panel__video--cargando video { opacity: 0.35; }
+/* Botón "Ver en grande", en la esquina de arriba a la derecha (los rótulos de los vídeos
+   no llegan ahí). */
+.punto-panel__ampliar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 8px;
+  background: rgba(5, 8, 11, 0.6);
+  color: #fff;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transition: background 0.15s, transform 0.1s;
+}
+.punto-panel__ampliar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.punto-panel__ampliar:hover { background: rgba(var(--acento-rgb), 0.85); }
+.punto-panel__ampliar:active { transform: scale(0.94); }
+
+/* Vídeo en grande: ventana sobre todo (capa superior del navegador, también con la web
+   a pantalla completa), con el mismo vídeo del panel. */
+.video-grande {
+  width: min(94vw, calc(86vh * 16 / 9));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: visible;
+  background: #000;
+  color: var(--texto);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.video-grande[open] { animation: video-grande-entra 0.22s ease-out both; }
+.video-grande::backdrop { background: rgba(2, 4, 7, 0.88); }
+.video-grande__caja { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }
+.video-grande__caja video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.video-grande__cerrar { position: absolute; top: 10px; right: 10px; background: rgba(5, 8, 11, 0.65); }
+@keyframes video-grande-entra { from { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .video-grande[open] { animation: none; } }
 
 .punto-panel__productos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .producto {
@@ -886,8 +931,7 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 .producto[aria-pressed="true"] { border-color: var(--acento); background: var(--acento); color: #fff; }
 .producto:disabled { cursor: default; }
 
-.punto-panel__texto { margin: 12px 0 0; color: #c3cad3; font-size: 14px; line-height: 1.55; }
-.punto-panel__detalles { margin-top: 14px; }
+.punto-panel__texto { margin: 12px 0 0; color: #c3cad3; font-size: 14px; line-height: 1.55; white-space: pre-line; }
 
 .punto-panel--abriendo { animation: punto-panel-sube 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .punto-panel--cambio .punto-panel__cabecera,
@@ -951,6 +995,10 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
     overflow: visible;
   }
   .punto-panel__cabecera { display: none; }
+  /* Con muchos vídeos (Spiroblow) la fila elegida puede quedar arriba, fuera de la vista al
+     desplazar la tarjeta (js/app.js verPanelEnTarjeta): el vídeo lleva su número, título y
+     botón de cerrar. */
+  .videos--larga .punto-panel__cabecera { display: flex; padding: 12px 0 0; }
   .punto-panel__cuerpo { padding: 12px 0 0; overflow: visible; }
   .punto-panel__video { max-width: none; margin: 0; }
   .punto-panel--abriendo { animation-name: videos-abre; }
