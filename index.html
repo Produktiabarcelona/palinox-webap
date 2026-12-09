@@ -168,27 +168,6 @@
             Vídeos
           </h2>
           <ol class="videos__lista" id="videos-lista"></ol>
-
-          <!-- Vídeo y explicación del que se elige (js/puntos.js). En pantallas estrechas sube desde abajo. -->
-          <section class="punto-panel" id="punto-panel" aria-labelledby="punto-titulo" hidden>
-            <header class="punto-panel__cabecera">
-              <span class="punto-panel__numero" id="punto-numero" aria-hidden="true"></span>
-              <h2 class="punto-panel__titulo" id="punto-titulo"></h2>
-              <button class="btn-circulo punto-panel__cerrar" id="punto-cerrar" type="button" aria-label="Cerrar">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-              </button>
-            </header>
-            <div class="punto-panel__cuerpo" id="punto-cuerpo">
-              <div class="punto-panel__video" id="punto-video-caja">
-                <video id="punto-video" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-label="Vídeo de la máquina"></video>
-                <button class="punto-panel__ampliar" id="punto-ampliar" type="button" aria-haspopup="dialog" aria-controls="video-grande" aria-label="Ver en grande" title="Ver en grande">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-6.5 6.5M10 20H4v-6M4 20l6.5-6.5"/></svg>
-                </button>
-              </div>
-              <div class="punto-panel__productos" id="punto-productos" aria-label="Producto"></div>
-              <p class="punto-panel__texto" id="punto-texto"></p>
-            </div>
-          </section>
         </section>
     </main>
 
@@ -203,13 +182,23 @@
 
   </div>
 
-  <!-- Vídeo en grande: el botón de la esquina del vídeo pasa aquí el mismo <video> del
-       panel, a casi toda la pantalla (ver js/app.js). -->
-  <dialog class="video-grande" id="video-grande" aria-label="Vídeo en grande">
-    <div class="video-grande__caja" id="video-grande-caja"></div>
-    <button class="btn-circulo video-grande__cerrar" id="video-grande-cerrar" type="button" aria-label="Cerrar el vídeo en grande" title="Cerrar">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
+  <!-- Vídeo elegido en el menú "Vídeos": se abre directamente en grande, sobre todo, con su
+       título y, debajo, los botones de producto (si hay) y su explicación (js/puntos.js, js/app.js). -->
+  <dialog class="video-grande" id="video-grande" aria-labelledby="punto-titulo">
+    <header class="video-grande__cabecera">
+      <span class="video-grande__numero" id="punto-numero" aria-hidden="true"></span>
+      <h2 class="video-grande__titulo" id="punto-titulo"></h2>
+      <button class="btn-circulo video-grande__cerrar" id="video-grande-cerrar" type="button" aria-label="Cerrar el vídeo" title="Cerrar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+    <div class="video-grande__caja" id="punto-video-caja">
+      <video id="punto-video" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-label="Vídeo de la máquina"></video>
+    </div>
+    <div class="video-grande__pie" id="punto-pie">
+      <div class="video-grande__productos" id="punto-productos" aria-label="Producto"></div>
+      <p class="video-grande__texto" id="punto-texto"></p>
+    </div>
   </dialog>
 
   <!-- Ficha de la máquina: se abre con "Detalles de máquina" (ver js/app.js).

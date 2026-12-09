@@ -153,13 +153,34 @@
     ajustarInset();
   }
 
-  // Si los botones no caben (móvil), se desplazan de lado y una sombra a la derecha avisa de que hay más.
+  // Si los botones no caben en una fila (máquinas con muchas capas y el menú de vídeos al lado):
+  // en el ordenador, la barra pasa a dos pisos ("Ver por dentro" arriba y los botones debajo, en
+  // las filas que hagan falta); en el móvil se desplazan de lado y una sombra a la derecha avisa
+  // de que hay más.
+  const CAPAS_MOVIL = matchMedia("(max-width: 860px), (max-height: 520px)");
   function marcarDesborde() {
+    const panel = $("panel-capas");
+    if (panel.hidden) return;
+    const cuerpo = $("capas-cuerpo");
+    panel.classList.remove("capas--filas");
+    const noCabe = cuerpo.scrollWidth > cuerpo.clientWidth + 2;
+    panel.classList.toggle("capas--filas", noCabe && !CAPAS_MOVIL.matches);
+    marcarSombra();
+  }
+  function marcarSombra() {
     const cuerpo = $("capas-cuerpo");
     cuerpo.classList.toggle("capas__cuerpo--mas", cuerpo.scrollLeft + cuerpo.clientWidth < cuerpo.scrollWidth - 2);
   }
-  $("capas-cuerpo").addEventListener("scroll", marcarDesborde, { passive: true });
-  new ResizeObserver(marcarDesborde).observe($("capas-cuerpo"));
+  $("capas-cuerpo").addEventListener("scroll", marcarSombra, { passive: true });
+  // Al cambiar el sitio (ventana, menú de vídeos) o los botones (el % de carga): en el
+  // siguiente fotograma, para no cambiar el tamaño de lo que se está observando.
+  let medirCapas = 0;
+  const observarCapas = new ResizeObserver(() => {
+    cancelAnimationFrame(medirCapas);
+    medirCapas = requestAnimationFrame(marcarDesborde);
+  });
+  observarCapas.observe($("capas-cuerpo"));
+  observarCapas.observe($("lista-capas"));
 
   // Las capas que se ven ahora.
   function capasEnVista() {
@@ -239,8 +260,7 @@
   });
 
   // Pantalla ancha: la máquina se encuadra a la izquierda del menú de vídeos (si la máquina tiene).
-  // Con el vídeo en un panel que se abre por encima (pantallas estrechas pero de 900 px o más, como un móvil
-  // en horizontal), se encuadra a la izquierda del panel mientras está abierto. ("Ver por dentro" va abajo.)
+  // ("Ver por dentro" y el control de giro, también.)
   function ajustarInset() {
     const escenario = $("escenario");
     const menu = $("videos");
@@ -249,8 +269,6 @@
     if (MENU_LATERAL.matches && !menu.hidden) {
       der = Math.max(0, escenario.getBoundingClientRect().right - menu.getBoundingClientRect().left) + 6;
       reservado = Math.round(der);
-    } else if (escenario.clientWidth >= 900 && puntoAbierto >= 0 && !$("punto-panel").hidden) {
-      der = (escenario.clientWidth - $("punto-panel").offsetLeft) * 0.9;
     }
     escenario.parentElement.style.setProperty("--reservado", `${reservado}px`);
     visor.setInsets(0, der);
@@ -263,7 +281,7 @@
   function seleccionar(id, { actualizarUrl = true } = {}) {
     const maquina = maquinas.find((m) => m.id === id);
     if (!maquina || maquina === maquinaActual) return;
-    cerrarPunto({ animada: false });
+    cerrarPunto();
     maquinaActual = maquina;
     cerrarMenu();
     montarVideos();
@@ -491,14 +509,13 @@
   }
 
   document.addEventListener("keydown", (ev) => {
-    // Con el vídeo en grande, Esc solo cierra esa ventana (lo hace el navegador).
+    // Con un vídeo abierto, Esc solo cierra esa ventana (lo hace el navegador).
     if ($("video-grande").open) return;
     // Con la ficha abierta, las teclas no mueven nada de debajo; Esc la cierra.
     if (fichaAbierta()) {
       if (ev.key === "Escape") cerrarFicha();
       return;
     }
-    if (ev.key === "Escape" && puntoAbierto >= 0 && !menuAbierto()) return cerrarPunto();
     if (menuAbierto()) {
       if (ev.key === "Escape") { cerrarMenu(); $("btn-selector").focus({ preventScroll: true }); }
       else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
@@ -521,17 +538,15 @@
   });
 
   // ---------- vídeos ----------
-  // Menú fijo "Vídeos" de la máquina (js/puntos.js): una fila por vídeo. Al elegir una se
-  // abre su panel: un vídeo (un trozo que se repite) y una explicación. Si hay vídeos de
-  // varios productos, se elige con los botones de debajo. Pantalla ancha: el menú está a
-  // la derecha del visor y el panel se despliega dentro; si no, el menú va bajo el visor
-  // y el panel sube desde abajo.
+  // Menú fijo "Vídeos" de la máquina (js/puntos.js): una fila por vídeo. Al elegir una, el
+  // vídeo (un trozo que se repite) se abre directamente en grande, en una ventana sobre todo,
+  // con su título y su explicación. Si hay vídeos de varios productos, se elige con los
+  // botones de debajo. Pantalla ancha: el menú está a la derecha del visor; si no, debajo.
 
-  const CIERRE_PUNTO_MS = 200;   // lo que dura la animación de cierre (estilos.css)
   const video = $("punto-video");
+  const ventanaVideo = $("video-grande");
   let tramo = null;              // trozo de vídeo que se repite: { archivo, desde, hasta }
-  let productoElegido = null;    // el producto elegido se mantiene al pasar a otro punto
-  let cierrePunto = 0;
+  let productoElegido = null;    // el producto elegido se mantiene al pasar a otro vídeo
 
   // Una fila por vídeo de la máquina que se ve; sin vídeos, el menú no sale.
   function montarVideos() {
@@ -540,35 +555,30 @@
     for (const [i, punto] of maquinaActual.puntos.entries()) {
       const li = document.createElement("li");
       li.innerHTML =
-        `<button class="videos__fila" type="button" aria-expanded="false" aria-controls="punto-panel">` +
+        `<button class="videos__fila" type="button" aria-haspopup="dialog" aria-controls="video-grande">` +
         `<span class="videos__numero" aria-hidden="true"></span>` +
         `<span class="videos__nombre"></span>` +
         `<svg class="videos__play" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/></svg>` +
         `</button>`;
       li.querySelector(".videos__numero").textContent = i + 1;
       li.querySelector(".videos__nombre").textContent = punto.titulo;
-      li.querySelector("button").addEventListener("click", () => (puntoAbierto === i ? cerrarPunto() : abrirPunto(i)));
+      li.querySelector("button").addEventListener("click", () => abrirPunto(i));
       lista.append(li);
     }
     $("videos").hidden = !maquinaActual.puntos.length;
-    $("videos").classList.toggle("videos--larga", maquinaActual.puntos.length > 4);
     ajustarInset();
   }
 
+  // La fila del vídeo abierto, en azul (se ve detrás de la ventana).
   function marcarPuntoActivo() {
     for (const [i, li] of [...$("videos-lista").children].entries()) {
-      const boton = li.firstElementChild;
-      boton.classList.toggle("videos__fila--activa", i === puntoAbierto);
-      boton.setAttribute("aria-expanded", String(i === puntoAbierto));
+      li.firstElementChild.classList.toggle("videos__fila--activa", i === puntoAbierto);
     }
   }
 
   function abrirPunto(i) {
     const punto = maquinaActual && maquinaActual.puntos[i];
     if (!punto) return;
-    clearTimeout(cierrePunto);
-    const panel = $("punto-panel");
-    const yaAbierto = !panel.hidden && !panel.classList.contains("punto-panel--cerrando");
     puntoAbierto = i;
     pararGiro();
     $("punto-numero").textContent = i + 1;
@@ -576,7 +586,7 @@
     $("punto-texto").textContent = punto.texto || "";
     $("punto-texto").hidden = !punto.texto;
 
-    // Productos: el que se eligió la última vez, si este punto lo tiene.
+    // Productos: el que se eligió la última vez, si este vídeo lo tiene.
     const elegido = punto.videos.find((v) => v.producto === productoElegido) || punto.videos[0];
     const productos = $("punto-productos");
     productos.replaceChildren();
@@ -594,53 +604,39 @@
       });
       productos.append(boton);
     }
-    productos.hidden = !punto.videos.some((v) => v.producto);   // vídeos sin producto (Spiroblow): sin botones
+    productos.hidden = !punto.videos.some((v) => v.producto);   // vídeos sin producto (Spiroblow, Snow Storm): sin botones
+    $("punto-pie").hidden = productos.hidden && !punto.texto;
     ponerVideo(elegido);
 
-    panel.classList.remove("punto-panel--cerrando");
-    panel.hidden = false;
-    $("punto-cuerpo").scrollTop = 0;
-    animar(panel, yaAbierto ? "punto-panel--cambio" : "punto-panel--abriendo");
     marcarPuntoActivo();
-    ajustarInset();
-    verPanelEnTarjeta();
+    if (!ventanaVideo.open) ventanaVideo.showModal();
+    $("punto-pie").scrollTop = 0;
   }
 
-  // Pantalla ancha: el vídeo se despliega en la tarjeta, debajo de la lista. Con muchas
-  // filas (Spiroblow) quedaría por debajo del borde: se desplaza la tarjeta lo justo para
-  // ver el vídeo y su texto, sin que el panel salga por arriba (las primeras filas sí
-  // pueden quedar fuera de la vista: por eso ahí el panel lleva su título, ver estilos.css).
-  function verPanelEnTarjeta() {
-    if (!MENU_LATERAL.matches) return;
-    const menu = $("videos");
-    const panel = $("punto-panel");
-    const caja = menu.getBoundingClientRect();
-    const arriba = panel.getBoundingClientRect().top;
-    const bajar = Math.min(arriba + panel.offsetHeight - caja.bottom + 12, arriba - caja.top - 4);
-    if (bajar > 0) menu.scrollBy({ top: bajar, behavior: "smooth" });
+  // Se cierra con la X, tocando fuera de la ventana o con Esc (eso lo hace el navegador).
+  function cerrarPunto() {
+    if (ventanaVideo.open) ventanaVideo.close();
+    soltarVideo();
   }
 
-  function cerrarPunto({ animada = true } = {}) {
-    const panel = $("punto-panel");
-    cerrarGrande();
-    if (panel.hidden) return;
+  // Para el vídeo y lo suelta (memoria y descarga).
+  function soltarVideo() {
+    if (puntoAbierto < 0) return;
     puntoAbierto = -1;
     tramo = null;
     video.pause();
+    video.removeAttribute("src");
+    video.load();
     marcarPuntoActivo();
-    ajustarInset();
-    const terminar = () => {
-      panel.hidden = true;
-      panel.classList.remove("punto-panel--abriendo", "punto-panel--cambio", "punto-panel--cerrando");
-      // Suelta el vídeo (memoria y descarga).
-      video.removeAttribute("src");
-      video.load();
-    };
-    clearTimeout(cierrePunto);
-    if (!animada) return terminar();
-    panel.classList.add("punto-panel--cerrando");
-    cierrePunto = setTimeout(terminar, CIERRE_PUNTO_MS);
   }
+
+  ventanaVideo.addEventListener("close", () => { if (!ventanaVideo.open) soltarVideo(); });
+  ventanaVideo.addEventListener("click", (ev) => {
+    if (ev.target !== ventanaVideo) return;
+    const r = ventanaVideo.getBoundingClientRect();
+    if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) cerrarPunto();
+  });
+  $("video-grande-cerrar").addEventListener("click", () => cerrarPunto());
 
   // ----- vídeo: repite el trozo [desde, hasta] -----
   let cuadro = 0;
@@ -649,7 +645,7 @@
   function ponerVideo(v) {
     tramo = v;
     const src = new URL(rutaVideo(v), location.href).href;
-    $("punto-video-caja").classList.add("punto-panel__video--cargando");
+    $("punto-video-caja").classList.add("video-grande__caja--cargando");
     if (video.src !== src) video.src = src;
     try { video.currentTime = v.desde || 0; } catch (e) { /* aún sin datos: se pone en loadedmetadata */ }
     const r = video.play();
@@ -681,44 +677,8 @@
     const desde = tramo.desde || 0;
     if (video.currentTime < desde - 0.3 || (tramo.hasta && video.currentTime > tramo.hasta)) video.currentTime = desde;
   });
-  video.addEventListener("playing", () => $("punto-video-caja").classList.remove("punto-panel__video--cargando"));
-  video.addEventListener("waiting", () => $("punto-video-caja").classList.add("punto-panel__video--cargando"));
-
-  $("punto-cerrar").addEventListener("click", () => cerrarPunto());
-
-  // ----- vídeo en grande -----
-  // El botón de la esquina del vídeo pasa el mismo <video> a una ventana a casi toda la
-  // pantalla (sigue repitiendo su trozo sin cortarse). Se vuelve con la X, tocando fuera
-  // del vídeo, con Esc o al cerrar el panel.
-  function seguirReproduciendo() {
-    if (!tramo) return;
-    const r = video.play();
-    if (r && r.catch) r.catch(() => {});
-  }
-
-  function devolverVideo() {
-    const caja = $("punto-video-caja");
-    if (video.parentElement !== caja) caja.prepend(video);
-  }
-
-  function abrirGrande() {
-    const grande = $("video-grande");
-    if (grande.open || puntoAbierto < 0) return;
-    $("video-grande-caja").append(video);
-    grande.showModal();
-    seguirReproduciendo();
-  }
-
-  function cerrarGrande() {
-    const grande = $("video-grande");
-    if (grande.open) grande.close();   // el evento "close" (también con Esc) devuelve el vídeo al panel
-    devolverVideo();
-  }
-
-  $("video-grande").addEventListener("close", () => { devolverVideo(); seguirReproduciendo(); });
-  $("video-grande").addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) cerrarGrande(); });
-  $("video-grande-cerrar").addEventListener("click", cerrarGrande);
-  $("punto-ampliar").addEventListener("click", abrirGrande);
+  video.addEventListener("playing", () => $("punto-video-caja").classList.remove("video-grande__caja--cargando"));
+  video.addEventListener("waiting", () => $("punto-video-caja").classList.add("video-grande__caja--cargando"));
 
 
   // ---------- ficha de la máquina ----------
@@ -909,7 +869,7 @@
     clearTimeout(esperaInicio);
     clearInterval(relojCuenta);
     cerrarFicha({ animada: false });
-    cerrarPunto({ animada: false });
+    cerrarPunto();
     cerrarMenu();
     setAutorotar(false);
     const inicio = $("inicio");

@@ -612,6 +612,15 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 
 .capas__lista { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; }
 
+/* Si los botones no caben en una fila (muchas capas y el menú de vídeos al lado), dos pisos:
+   "Ver por dentro" arriba y los botones debajo, en las filas que hagan falta (js/app.js pone
+   capas--filas; en el móvil, no: ahí se desplazan de lado). */
+.capas--filas { flex-direction: column; gap: 6px; padding: 7px 8px 8px; border-radius: 20px; }
+.capas--filas .capas__cabecera { padding: 2px 0 0; }
+.capas--filas .capas__cuerpo { max-width: 100%; overflow: visible; }
+.capas--filas #bloque-capas { flex: 0 1 auto; min-width: 0; }
+.capas--filas .capas__lista { flex-wrap: wrap; justify-content: center; }
+
 /* Cada capa, un botón. La casilla sigue dentro (para el teclado y los lectores de pantalla). */
 .capa {
   position: relative;
@@ -785,35 +794,40 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 }
 .videos__fila--activa .videos__play { stroke: #fff; }
 
-/* Panel del vídeo elegido. Por defecto sube desde abajo de la pantalla, a todo el ancho;
-   en pantalla ancha se despliega dentro de la tarjeta (más abajo). */
-.punto-panel {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 20;
+/* Vídeo elegido en el menú: se abre directamente en grande, en una ventana sobre todo (capa
+   superior del navegador, también con la web a pantalla completa), con su título arriba y,
+   debajo del vídeo, los botones de producto y la explicación. El ancho deja sitio a lo alto
+   para el título y unas líneas de texto; si el texto es más largo, se desplaza él. */
+.video-grande {
+  width: min(94vw, calc((94dvh - 190px) * 16 / 9));
+  min-width: min(94vw, 520px);
+  max-width: none;
+  max-height: 94dvh;
+  padding: 0;
+  border: 1px solid rgba(var(--acento-rgb), 0.45);
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(9, 13, 18, 0.97);
+  color: var(--texto);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.video-grande[open] {
   display: flex;
   flex-direction: column;
-  max-height: 64dvh;
-  padding-bottom: env(safe-area-inset-bottom);
-  border: 1px solid #1f262d;
-  border-width: 1px 0 0;
-  border-radius: 16px 16px 0 0;
-  background: rgba(9, 13, 18, 0.96);
-  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  overflow: hidden;
+  animation: video-grande-entra 0.22s ease-out both;
 }
-.punto-panel__cabecera {
+.video-grande::backdrop { background: rgba(2, 4, 7, 0.88); }
+@keyframes video-grande-entra { from { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) { .video-grande[open] { animation: none; } }
+
+.video-grande__cabecera {
   flex: none;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  padding: 14px 14px 12px 16px;
+  padding: 10px 10px 10px 14px;
 }
-.punto-panel__numero {
+.video-grande__numero {
   flex: none;
   display: grid;
   place-items: center;
@@ -825,98 +839,52 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
   font-size: 12.5px;
   font-weight: 700;
 }
-.punto-panel__titulo {
+.video-grande__titulo {
   flex: 1;
   min-width: 0;
-  margin: 4px 0 0;
-  font-size: 13.5px;
+  margin: 0;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--texto);
 }
-.punto-panel__cerrar { width: 38px; height: 38px; margin: -3px -2px 0 0; }
-.punto-panel__cerrar svg { width: 16px; height: 16px; }
+.video-grande__cerrar { flex: none; width: 38px; height: 38px; }
+.video-grande__cerrar svg { width: 16px; height: 16px; }
 
-.punto-panel__cuerpo {
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 16px 16px;
-}
-.punto-panel__video {
+.video-grande__caja {
   position: relative;
-  max-width: 520px;
-  margin: 0 auto;
+  flex: none;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  background: #05080b;
+  background: #000;
   overflow: hidden;
 }
-.punto-panel__video video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.video-grande__caja video { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* Mientras carga: círculo girando detrás del vídeo. */
-.punto-panel__video--cargando::before {
+.video-grande__caja--cargando::before {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
   border: 3px solid var(--linea-2);
   border-top-color: var(--acento);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
-.punto-panel__video--cargando video { opacity: 0.35; }
-/* Botón "Ver en grande", en la esquina de arriba a la derecha (los rótulos de los vídeos
-   no llegan ahí). */
-.punto-panel__ampliar {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 8px;
-  background: rgba(5, 8, 11, 0.6);
-  color: #fff;
-  cursor: pointer;
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
-  transition: background 0.15s, transform 0.1s;
-}
-.punto-panel__ampliar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.punto-panel__ampliar:hover { background: rgba(var(--acento-rgb), 0.85); }
-.punto-panel__ampliar:active { transform: scale(0.94); }
+.video-grande__caja--cargando video { opacity: 0.35; }
 
-/* Vídeo en grande: ventana sobre todo (capa superior del navegador, también con la web
-   a pantalla completa), con el mismo vídeo del panel. */
-.video-grande {
-  width: min(94vw, calc(86vh * 16 / 9));
-  max-width: none;
-  max-height: none;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  overflow: visible;
-  background: #000;
-  color: var(--texto);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+.video-grande__pie {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 16px;
 }
-.video-grande[open] { animation: video-grande-entra 0.22s ease-out both; }
-.video-grande::backdrop { background: rgba(2, 4, 7, 0.88); }
-.video-grande__caja { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }
-.video-grande__caja video { display: block; width: 100%; height: 100%; object-fit: contain; }
-.video-grande__cerrar { position: absolute; top: 10px; right: 10px; background: rgba(5, 8, 11, 0.65); }
-@keyframes video-grande-entra { from { opacity: 0; transform: scale(0.96); } }
-@media (prefers-reduced-motion: reduce) { .video-grande[open] { animation: none; } }
-
-.punto-panel__productos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.video-grande__productos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .producto {
   padding: 5px 11px;
   border: 1px solid var(--linea-2);
@@ -931,28 +899,10 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
 .producto[aria-pressed="true"] { border-color: var(--acento); background: var(--acento); color: #fff; }
 .producto:disabled { cursor: default; }
 
-.punto-panel__texto { margin: 12px 0 0; color: #c3cad3; font-size: 14px; line-height: 1.55; white-space: pre-line; }
-
-.punto-panel--abriendo { animation: punto-panel-sube 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.punto-panel--cambio .punto-panel__cabecera,
-.punto-panel--cambio .punto-panel__cuerpo { animation: punto-panel-cambio 0.25s ease both; }
-.punto-panel--cerrando { animation: punto-panel-baja 0.2s ease-in both; pointer-events: none; }
-@keyframes punto-panel-sube { from { opacity: 0; transform: translateY(40px); } }
-@keyframes punto-panel-baja { to { opacity: 0; transform: translateY(40px); } }
-@keyframes punto-panel-entra { from { opacity: 0; transform: translateX(18px); } }
-@keyframes punto-panel-cambio { from { opacity: 0.2; } }
-@keyframes punto-panel-sale { to { opacity: 0; transform: translateX(14px); } }
-@keyframes videos-abre { from { opacity: 0; transform: translateY(-6px); } }
-@keyframes videos-cierra { to { opacity: 0; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .punto-panel--abriendo, .punto-panel--cambio .punto-panel__cabecera,
-  .punto-panel--cambio .punto-panel__cuerpo, .punto-panel--cerrando { animation: none; }
-}
+.video-grande__texto { margin: 12px 0 0; color: #c3cad3; font-size: 15px; line-height: 1.55; white-space: pre-line; }
 
 /* Pantalla ancha (el mismo criterio que MENU_LATERAL en js/app.js): el menú es una tarjeta fija
-   arriba a la derecha del visor, encima del escenario (la máquina se encuadra a su izquierda), y el
-   vídeo se despliega dentro de ella, debajo de la lista. */
+   arriba a la derecha del visor, encima del escenario (la máquina se encuadra a su izquierda). */
 @media (min-width: 1240px) and (min-height: 561px) {
   .visor {
     display: grid;
@@ -980,29 +930,6 @@ code { font-size: 0.9em; background: var(--fondo-elevado); padding: 1px 5px; bor
     -webkit-backdrop-filter: blur(8px);
     backdrop-filter: blur(8px);
   }
-  .videos .punto-panel {
-    position: static;
-    margin-top: 12px;
-    max-height: none;
-    padding: 0;
-    border: 0;
-    border-top: 1px solid var(--linea-2);
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    overflow: visible;
-  }
-  .punto-panel__cabecera { display: none; }
-  /* Con muchos vídeos (Spiroblow) la fila elegida puede quedar arriba, fuera de la vista al
-     desplazar la tarjeta (js/app.js verPanelEnTarjeta): el vídeo lleva su número, título y
-     botón de cerrar. */
-  .videos--larga .punto-panel__cabecera { display: flex; padding: 12px 0 0; }
-  .punto-panel__cuerpo { padding: 12px 0 0; overflow: visible; }
-  .punto-panel__video { max-width: none; margin: 0; }
-  .punto-panel--abriendo { animation-name: videos-abre; }
-  .punto-panel--cerrando { animation-name: videos-cierra; }
 }
 
 /* ---------- controles de giro ---------- */
@@ -1617,10 +1544,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
 .kiosco .videos__fila { padding: 14px 16px 14px 14px; font-size: 16px; }
 .kiosco .videos__titulo { font-size: 13px; }
 .kiosco .videos__numero { width: 30px; height: 30px; font-size: 14.5px; }
-.kiosco .punto-panel__titulo { font-size: 16px; }
-.kiosco .punto-panel__numero { width: 32px; height: 32px; font-size: 15px; }
-.kiosco .punto-panel__cerrar { width: 42px; height: 42px; }
-.kiosco .punto-panel__texto { font-size: 16.5px; }
+.kiosco .video-grande__titulo { font-size: 16px; }
+.kiosco .video-grande__numero { width: 32px; height: 32px; font-size: 15px; }
+.kiosco .video-grande__cerrar { width: 46px; height: 46px; }
+.kiosco .video-grande__texto { font-size: 17px; }
 .kiosco .producto { padding: 9px 16px; font-size: 14.5px; }
 
 /* ---------- pantallas medianas (portátil pequeño, iPad en horizontal) ---------- */
@@ -1733,18 +1660,21 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
 
 /* Móvil en horizontal: el visor ocupa casi toda la pantalla y sin logo. */
 @media (max-height: 520px) and (orientation: landscape) {
-  /* Panel del punto: a la derecha y de arriba abajo (abajo no hay sitio). */
-  .punto-panel {
-    top: 0;
-    left: auto;
-    width: min(380px, 50vw);
-    max-height: none;
-    border-width: 0 0 0 1px;
-    border-radius: 0;
+  /* Vídeo elegido: el vídeo a la izquierda, a toda la altura, y el título y el texto a su
+     derecha (debajo no hay sitio). */
+  .video-grande {
+    width: min(96vw, calc(90dvh * 16 / 9 + 260px));
+    min-width: 0;
+    height: 90dvh;
   }
-  .punto-panel__video { max-width: none; }
-  .punto-panel--abriendo { animation-name: punto-panel-entra; }
-  .punto-panel--cerrando { animation-name: punto-panel-sale; }
+  .video-grande[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .video-grande__caja { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  .video-grande__cabecera { grid-column: 2; grid-row: 1; align-items: flex-start; }
+  .video-grande__pie { grid-column: 2; grid-row: 2; }
   .marca { display: none; }
   .visor { padding-top: calc(6px + env(safe-area-inset-top)); }
   .escenario { height: calc(100dvh - 120px + var(--solape)); min-height: 180px; }
