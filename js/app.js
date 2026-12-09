@@ -863,6 +863,50 @@
       img.src = rutaFoto(maquina, capa, Math.min(n, capa.fotos), tamanoFotos());
       contenedor.append(img);
     }
+    // Las fotos llevan sombras suaves (negro semitransparente) hasta el borde: sobre el fondo de
+    // la portada se vería el rectángulo de la foto. Los bordes se desvanecen hasta donde empieza
+    // la máquina (lo opaco de alguna capa), así la sombra se funde con el fondo (estilos.css).
+    const capas = [...contenedor.children];
+    Promise.all(capas.map((img) => img.decode().catch(() => {}))).then(() => {
+      const caja = cajaOpaca(capas);
+      if (!caja) return;
+      const pc = (v) => `${(v * 100).toFixed(1)}%`;
+      const [x0, y0, x1, y1] = caja;
+      contenedor.style.setProperty("--borde-x0", pc(Math.max(0.02, x0 - 0.01)));
+      contenedor.style.setProperty("--borde-x1", pc(Math.min(0.98, x1 + 0.01)));
+      contenedor.style.setProperty("--borde-y0", pc(Math.max(0.02, y0 - 0.01)));
+      contenedor.style.setProperty("--borde-y1", pc(Math.min(0.98, y1 + 0.01)));
+    });
+  }
+
+  // Rectángulo (en fracciones de la foto) de lo opaco de las capas, medido en pequeño.
+  function cajaOpaca(imagenes) {
+    const ancho = 320;
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    try {
+      for (const img of imagenes) {
+        if (!img.naturalWidth) continue;
+        const alto = Math.round((ancho * img.naturalHeight) / img.naturalWidth);
+        const lienzo = document.createElement("canvas");
+        lienzo.width = ancho;
+        lienzo.height = alto;
+        const ctx = lienzo.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, ancho, alto);
+        const datos = ctx.getImageData(0, 0, ancho, alto).data;
+        for (let y = 0; y < alto; y++) {
+          for (let x = 0; x < ancho; x++) {
+            if (datos[(y * ancho + x) * 4 + 3] <= 128) continue;
+            x0 = Math.min(x0, x / ancho);
+            x1 = Math.max(x1, (x + 1) / ancho);
+            y0 = Math.min(y0, y / alto);
+            y1 = Math.max(y1, (y + 1) / alto);
+          }
+        }
+      }
+    } catch (e) {
+      return null;   // sin poder leer la foto: se quedan los bordes por defecto
+    }
+    return x1 > x0 ? [x0, y0, x1, y1] : null;
   }
 
   function mostrarInicio({ volviendo = true } = {}) {
