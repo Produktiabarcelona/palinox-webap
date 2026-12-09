@@ -17,6 +17,50 @@
 
 window.VERSION_VIDEOS = "1";
 
+// Snow Storm: tramos del vídeo promocional (Imports/SNOWSTORM/clips), con los
+// textos de sus rótulos. Los dos sin rótulo llevan el letrero que se ve en la
+// máquina. Es el mismo menú para la IQF y la Bloque (el vídeo habla de las dos).
+const VIDEOS_SNOWSTORM = [
+  {
+    punto: "1",
+    titulo: "Variedad de aplicaciones",
+    texto: "Marisco / Ready to eat Meals\nFrutas y verduras / Carnes y aves",
+    videos: [{ archivo: "snowstorm_04_variedad_aplicaciones.mp4", desde: 0 }]
+  },
+  {
+    punto: "2",
+    titulo: "Temperatura de congelación",
+    texto: "Temperatura de congelación idónea en el corazón del producto para un glaseo óptimo.",
+    videos: [{ archivo: "snowstorm_05_temperatura_corazon.mp4", desde: 0 }]
+  },
+  {
+    punto: "3",
+    titulo: "Modo Bloque / Modo IQF",
+    videos: [{ archivo: "snowstorm_07_modo_bloque_iqf.mp4", desde: 0 }]
+  },
+  {
+    punto: "4",
+    titulo: "Entrada de producto",
+    videos: [{ archivo: "snowstorm_12_retorno_entrada.mp4", desde: 0 }]
+  },
+  {
+    punto: "5",
+    titulo: "Salida de producto",
+    videos: [{ archivo: "snowstorm_13_interior_salida.mp4", desde: 0 }]
+  },
+  {
+    punto: "6",
+    titulo: "Adaptable a otros formatos y accesorios",
+    videos: [{ archivo: "snowstorm_14_adaptable_formatos.mp4", desde: 0 }]
+  },
+  {
+    punto: "7",
+    titulo: "Footprint mínimo",
+    texto: "El túnel de congelación SNOW STORM se adapta a las necesidades del cliente: entrada y salida de accesos customizable, garantizando eficiencia y capacidad óptima en cualquier espacio.",
+    videos: [{ archivo: "snowstorm_15_footprint_minimo.mp4", desde: 0 }]
+  }
+];
+
 window.PUNTOS = {
   "01_tolva": [
     {
@@ -177,7 +221,9 @@ window.PUNTOS = {
       texto: "Cada túnel se adapta a las necesidades del cliente: entrada y salida de accesos customizable, espiral, ancho de banda, altura, boca y potencia son configurables, garantizando eficiencia y capacidad óptima en cualquier espacio. Se integra perfectamente con equipos Palinox, permitiendo líneas completas y modulables. Secadores, glaseadoras, cintas y otros módulos crean soluciones llave en mano que optimizan el flujo de producción.",
       videos: [{ archivo: "spiroblow_11_integracion_personalizacion.mp4", desde: 0 }]
     }
-  ]
+  ],
+  "09_snowstorm_iqf": VIDEOS_SNOWSTORM,
+  "10_snowstorm_bloque": VIDEOS_SNOWSTORM
 };
 
 // Dirección de un vídeo (con la versión, para que se descargue de nuevo si cambia).
