@@ -144,20 +144,20 @@ window.FOTOS_WEB = {
     ],
     "capas": {
       "cinta": {
-        "fotos": 72,
-        "v": "a0d691cc2a"
+        "fotos": 36,
+        "v": "fb748d965a"
       },
       "estructura": {
-        "fotos": 72,
-        "v": "31e61d7ecb"
+        "fotos": 36,
+        "v": "161a49237b"
       },
       "evaporadores": {
-        "fotos": 72,
-        "v": "e00ee50759"
+        "fotos": 36,
+        "v": "f5fc62e26a"
       },
       "exterior": {
-        "fotos": 72,
-        "v": "d798d157be"
+        "fotos": 36,
+        "v": "7350053b91"
       }
     }
   },
@@ -170,24 +170,24 @@ window.FOTOS_WEB = {
     ],
     "capas": {
       "cinta": {
-        "fotos": 72,
-        "v": "c0cd847f3f"
+        "fotos": 36,
+        "v": "e4087c5225"
       },
       "entrada_salida": {
-        "fotos": 72,
-        "v": "9e60092ccf"
+        "fotos": 36,
+        "v": "a75d5d998c"
       },
       "estructura": {
-        "fotos": 72,
-        "v": "5bf686836a"
+        "fotos": 36,
+        "v": "2cf6b8d266"
       },
       "evaporadores": {
-        "fotos": 72,
-        "v": "a443291e1a"
+        "fotos": 36,
+        "v": "366ea165aa"
       },
       "exterior": {
-        "fotos": 72,
-        "v": "3b41e0ba15"
+        "fotos": 36,
+        "v": "05dfa867f1"
       }
     }
   }
