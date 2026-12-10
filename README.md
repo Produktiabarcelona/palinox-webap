@@ -29,7 +29,6 @@ js/
   fotos-web.js          nº de fotos, versión y encuadre de cada máquina y capa (lo genera el script)
   info-maquinas.js      fichas de "Detalles de máquina"
   puntos.js             menú de vídeos: título, texto y vídeos de cada uno
-  puntos-posiciones.js  (ya no lo usa la web) dónde estaba cada punto en cada foto, de cuando los vídeos eran botones sobre la máquina
   visor360.js           visor 360° con capas · planta.js (menú de túneles de abajo) · app.js
   precarga.js           baja en segundo plano las capas y máquinas que aún no se han visto (salen al momento al tocarlas)
   sin-conexion.js       botón "Descargar para usar sin conexión"
@@ -42,7 +41,6 @@ herramientas/
   optimizar_fotos.py    convierte los renders originales a WebP (por capas)
   crear_marca.py        genera el logo provisional y los iconos de la app
   textos_maquinas.py    convierte los Word de descripciones (carpeta textos/) en js/info-maquinas.js
-  puntos/               (ya no lo usa la web) situaba los vídeos como botones sobre las 36 fotos (camara.py, puntos.py, rejilla.py)
 sw.js · manifest.webmanifest · icons/   PWA
 ```
 
@@ -73,7 +71,7 @@ Menú fijo **"Vídeos"** con una fila por vídeo (numerada). En pantalla ancha e
 
 Tienen vídeos las piezas de la **línea Cyclone IQF**, el **Spiroblow** y las dos **Snow Storm** (las dos con el mismo menú). Los textos salen de los rótulos de los vídeos. Los del Spiroblow y las Snow Storm son tramos de sus vídeos promocionales (`Imports/SPIROBLOW/video/` e `Imports/SNOWSTORM/`, cortados por los marcadores del Blender en `clips/`) y no son de un producto, así que no llevan los botones de producto. Dos tramos de las Snow Storm no tienen rótulo: se titulan con el letrero que se ve en la máquina ("Entrada producto", "Salida producto").
 
-Los vídeos eran antes botones numerados sobre la máquina que seguían el giro del 360°, pero encajarlos bien en cada foto era difícil y se cambió por este menú. Los datos de posición y sus herramientas (`js/puntos-posiciones.js`, `herramientas/puntos/`) se han dejado por si hicieran falta, pero la web ya no los usa.
+Los vídeos eran antes botones numerados sobre la máquina que seguían el giro del 360°, pero encajarlos bien en cada foto era difícil y se cambió por este menú. Los datos de posición y sus herramientas (`js/puntos-posiciones.js`, `herramientas/puntos/`) se quitaron de la web el 10/12/2026; están en el historial de git.
 
 - **Contenido** (título, texto, vídeos y el trozo de cada vídeo que se repite): `js/puntos.js`. Cada entrada de una máquina es una fila del menú, por orden.
 - **Vídeos**: en `assets/videos/`, en MP4 H.264 de 720p sin sonido y con un fotograma clave cada segundo (así salta rápido al trozo que toca):

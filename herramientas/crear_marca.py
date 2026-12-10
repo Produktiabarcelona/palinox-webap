@@ -3,7 +3,6 @@ Genera el logotipo provisional de PALINOX (blanco, para fondo oscuro) y los
 iconos de la app instalable (PWA), con la Montserrat del proyecto.
 
     assets/logo/logo-blanco.webp     logotipo (texto + franjas de color)
-    assets/logo/logo-blanco.png      el mismo en PNG (favicon grande, compartir)
     icons/icono-180.png · -192 · -512
 
 Es una reconstrucción a partir del mockup. Cuando llegue el logo oficial,
@@ -103,7 +102,6 @@ def main() -> None:
     ICONOS.mkdir(parents=True, exist_ok=True)
     logo = logotipo(1400)
     logo.save(LOGO / "logo-blanco.webp", "WEBP", quality=95, method=6)
-    logotipo(512).save(LOGO / "logo-blanco.png", optimize=True)
     for lado in (180, 192, 512):
         icono(lado).convert("RGB").save(ICONOS / f"icono-{lado}.png", optimize=True)
     print("Logo e iconos generados.")

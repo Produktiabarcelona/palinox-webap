@@ -1,19 +1,17 @@
-// Puntos de interés: botones numerados sobre el 360° que abren un panel con un
-// vídeo y una explicación de esa parte de la máquina (ver js/app.js).
+// Menú "Vídeos" de cada máquina: una fila numerada por vídeo que lo abre en
+// grande con su explicación (ver js/app.js).
 //
-// Clave: carpeta de la máquina (js/maquinas.js). Cada punto, en el orden de su número:
-//   punto   → número del punto en herramientas/puntos/marcas.json, de donde sale
-//             su posición en cada foto (js/puntos-posiciones.js)
-//   titulo  → título del panel
+// Clave: carpeta de la máquina (js/maquinas.js). Cada entrada es una fila, en orden:
+//   punto   → número de la fila (solo informativo)
+//   titulo  → título del vídeo
 //   texto   → (opcional) explicación; "\n" hace un salto de línea (listas)
 //   videos  → uno por producto, en assets/videos/: el panel deja elegir el
 //             producto si hay más de uno. desde / hasta: el trozo del vídeo que
 //             se repite, en segundos (sin "hasta": hasta el final). Sin
 //             "producto" (vídeos que no son de un producto) no salen los botones.
 //
-// Para añadir un punto: márcalo en herramientas/puntos/marcas.json, ejecuta
-// python herramientas/puntos/puntos.py y añádelo aquí. Los vídeos, en MP4 H.264
-// de 720p (ver README.md). Si cambias un vídeo, sube VERSION_VIDEOS.
+// Para añadir un vídeo: ponlo en assets/videos/ y añade su entrada aquí. Los
+// vídeos, en MP4 H.264 de 720p (ver README.md). Si cambias un vídeo, sube VERSION_VIDEOS.
 
 window.VERSION_VIDEOS = "1";
 
