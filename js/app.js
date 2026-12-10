@@ -474,8 +474,8 @@
 
   // ---------- controles ----------
 
-  $("btn-anterior").addEventListener("click", () => { pararGiro(); visor.girar(-1); });
-  $("btn-siguiente").addEventListener("click", () => { pararGiro(); visor.girar(1); });
+  $("btn-anterior").addEventListener("click", () => { pararGiro(); visor.girarToque(-1); });
+  $("btn-siguiente").addEventListener("click", () => { pararGiro(); visor.girarToque(1); });
   $("deslizador").addEventListener("input", (ev) => { pararGiro(); visor.ir(Number(ev.target.value)); });
   $("btn-autorotar").addEventListener("click", alternarGiro);
 
@@ -529,8 +529,8 @@
     }
     // Los botones de "Ver por dentro" son casillas: con el foco en una, las teclas siguen girando la máquina.
     if (ev.target.closest("textarea, input:not([type=checkbox])")) return;
-    if (ev.key === "ArrowLeft") { pararGiro(); visor.girar(-1); }
-    else if (ev.key === "ArrowRight") { pararGiro(); visor.girar(1); }
+    if (ev.key === "ArrowLeft") { pararGiro(); visor.girarToque(-1); }
+    else if (ev.key === "ArrowRight") { pararGiro(); visor.girarToque(1); }
     else if (ev.key === "ArrowUp" || ev.key === "PageUp") { ev.preventDefault(); irMaquina(-1); }
     else if (ev.key === "ArrowDown" || ev.key === "PageDown") { ev.preventDefault(); irMaquina(1); }
     else if (ev.key === " " && maquinaActual && maquinaActual.fotos && !ev.target.closest("button, input")) { ev.preventDefault(); alternarGiro(); }
@@ -1023,6 +1023,33 @@
   if (conPortada) {
     montarPortada();
     $("inicio").addEventListener("click", entrarShowroom);
+  }
+
+  // ---------- ajuste de velocidad de Auto-rotar (solo desarrollo) ----------
+  // Con ?dev en la dirección (p. ej. http://localhost:8097/?dev#maquina-9) sale abajo
+  // a la izquierda un deslizador con los segundos por vuelta. Se recuerda en este
+  // navegador. Sin ?dev la web usa siempre la velocidad de js/visor360.js.
+  if (new URLSearchParams(location.search).has("dev")) {
+    const CLAVE = "palinox-dev-segundos-vuelta";
+    const caja = document.createElement("div");
+    caja.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:#000d;color:#fff;" +
+      "font:13px monospace;padding:8px 10px;border-radius:6px;display:flex;gap:8px;align-items:center";
+    caja.innerHTML = 'Auto-rotar <input type="range" min="2" max="30" step="0.5" style="width:180px">' +
+      '<input type="number" min="1" max="60" step="0.5" style="width:56px"> s/vuelta <span></span>';
+    const [rango, numero] = caja.querySelectorAll("input");
+    const info = caja.querySelector("span");
+    const aplicar = (segundos, arrancar) => {
+      if (!(segundos > 0)) return;
+      visor.setVelocidad(segundos);
+      rango.value = numero.value = segundos;
+      info.textContent = `· ${Math.round((segundos * 1000) / 36)} ms/foto con 36, ${Math.round((segundos * 1000) / 72)} con 72`;
+      localStorage.setItem(CLAVE, segundos);
+      if (arrancar && maquinaActual && maquinaActual.fotos) setAutorotar(true);
+    };
+    rango.addEventListener("input", () => aplicar(Number(rango.value), true));
+    numero.addEventListener("change", () => aplicar(Number(numero.value), true));
+    document.body.appendChild(caja);
+    aplicar(Number(localStorage.getItem(CLAVE)) || visor.msPorVuelta / 1000, false);
   }
 
   // Se abre la máquina de la dirección (#maquina-2) o, si no hay, la inicial.

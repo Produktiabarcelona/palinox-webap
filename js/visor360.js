@@ -15,7 +15,12 @@
 (function () {
   const UMBRAL_ALFA = 200;        // píxeles más opacos que esto cuentan como "máquina" (no sombra)
   const ANCHO_ANALISIS = 240;     // tamaño reducido para medir el encuadre rápido
-  const MS_POR_FOTO_AUTO = 360;   // velocidad de Auto-rotar: 36 fotos × 360 ms ≈ 13 s por vuelta
+  // Velocidad de Auto-rotar, por vuelta (9 s): una máquina con 72 fotos gira
+  // igual de rápido que una de 36, solo que más suave. (6,5 s era demasiado
+  // rápido; 13 s, demasiado lento.)
+  const MS_POR_VUELTA_AUTO = 9000;
+  // Los botones y las flechas del teclado giran 10° por toque (2 fotos si hay 72).
+  const GRADOS_POR_TOQUE = 10;
   const MS_FUNDIDO_CAPA = 380;    // lo que tarda una capa en aparecer o desaparecer
   const CARGAS_SIMULTANEAS = 6;
   const CACHE_FOTOS = "palinox-fotos";   // el mismo nombre que en sw.js
@@ -43,6 +48,7 @@
       this.carga = 0;           // identificador de la máquina en curso, para cancelar
       this.cargasEnCurso = 0;   // capas cargándose ahora mismo
       this.auto = false;
+      this.msPorVuelta = MS_POR_VUELTA_AUTO;   // se cambia con setVelocidad (ajuste ?dev de js/app.js)
       this.ultimoAuto = 0;
       this.ultimoPaso = 0;
       this.pendiente = false;
@@ -290,8 +296,19 @@
       this.ir(this.indice + pasos);
     }
 
+    // Un toque de los botones o las flechas: hacia la derecha (1) o la izquierda (-1).
+    girarToque(sentido) {
+      const fotos = Math.max(1, Math.round((this.total * GRADOS_POR_TOQUE) / 360));
+      this.girar(sentido * fotos);
+    }
+
     grados() {
       return this.total ? Math.round((this.indice * 360) / this.total) : 0;
+    }
+
+    // Segundos que tarda Auto-rotar en dar una vuelta entera.
+    setVelocidad(segundosPorVuelta) {
+      if (segundosPorVuelta > 0) this.msPorVuelta = segundosPorVuelta * 1000;
     }
 
     autorotar(activar) {
@@ -385,11 +402,13 @@
       this.ultimoPaso = t;
 
       if (this.auto) {
-        // Avanza las fotos que tocan por el tiempo pasado (aunque el navegador se haya retrasado).
-        const pasos = Math.floor((t - this.ultimoAuto) / MS_POR_FOTO_AUTO);
-        if (pasos > 0) {
-          this.ultimoAuto += pasos * MS_POR_FOTO_AUTO;
-          this.indice = (this.indice + pasos) % this.total;
+        // Avanza de una en una: se ven TODAS las fotos. Si el navegador se ha
+        // retrasado no se salta ninguna para recuperar el tiempo (con 72 fotos
+        // daba saltos): esa vuelta simplemente tarda un poco más.
+        const msPorFoto = this.msPorVuelta / this.total;
+        if (t - this.ultimoAuto >= msPorFoto) {
+          this.ultimoAuto = t - this.ultimoAuto < msPorFoto * 2 ? this.ultimoAuto + msPorFoto : t;
+          this.indice = (this.indice + 1) % this.total;
           this.onCambio(this.indice, this.total);
         }
         seguir = true;
